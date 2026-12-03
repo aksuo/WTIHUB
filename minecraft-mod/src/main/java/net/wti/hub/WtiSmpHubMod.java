@@ -13,6 +13,8 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.resource.ResourcePackManager;
 import net.minecraft.resource.ResourcePackProfile;
@@ -1005,7 +1007,7 @@ public final class WtiSmpHubMod implements ModInitializer {
                 JsonObject member = new JsonObject();
                 member.addProperty("species", eventSpeciesId(species));
                 member.addProperty("level", level.intValue());
-                member.add("moves", new JsonArray());
+                appendPokemonMetadata(member, pokemon);
                 team.add(member);
             }
         } catch (ReflectiveOperationException | IllegalStateException exception) {
@@ -1060,6 +1062,60 @@ public final class WtiSmpHubMod implements ModInitializer {
                     });
                 });
         return 1;
+    }
+
+    private static void appendPokemonMetadata(JsonObject member, Object pokemon)
+            throws ReflectiveOperationException {
+        Object rawNickname = pokemon.getClass().getMethod("getNickname").invoke(pokemon);
+        if (rawNickname instanceof Text nickname) {
+            String value = nickname.getString().trim();
+            if (!value.isEmpty()) {
+                member.addProperty("nickname", value);
+            }
+        }
+
+        Object rawGender = pokemon.getClass().getMethod("getGender").invoke(pokemon);
+        if (rawGender != null) {
+            Object rawShowdownGender = rawGender.getClass().getMethod("getShowdownName").invoke(rawGender);
+            if (rawShowdownGender instanceof String gender
+                    && ("M".equals(gender) || "F".equals(gender) || "N".equals(gender))) {
+                member.addProperty("gender", gender);
+            }
+        }
+
+        Object rawShiny = pokemon.getClass().getMethod("getShiny").invoke(pokemon);
+        if (rawShiny instanceof Boolean shiny) {
+            member.addProperty("isShiny", shiny);
+        }
+
+        JsonArray moves = new JsonArray();
+        Object moveSet = pokemon.getClass().getMethod("getMoveSet").invoke(pokemon);
+        if (moveSet != null) {
+            Object rawMoves = moveSet.getClass().getMethod("getMoves").invoke(moveSet);
+            if (rawMoves instanceof Iterable<?> moveList) {
+                for (Object move : moveList) {
+                    if (move == null || moves.size() >= 4) continue;
+                    Object rawMoveName = move.getClass().getMethod("getName").invoke(move);
+                    if (rawMoveName instanceof String moveName && !moveName.isBlank()) {
+                        moves.add(moveName);
+                    }
+                }
+            }
+        }
+        member.add("moves", moves);
+
+        Object rawAbility = pokemon.getClass().getMethod("getAbility").invoke(pokemon);
+        if (rawAbility != null) {
+            Object rawAbilityName = rawAbility.getClass().getMethod("getName").invoke(rawAbility);
+            if (rawAbilityName instanceof String ability && !ability.isBlank()) {
+                member.addProperty("ability", ability);
+            }
+        }
+
+        Object rawHeldItem = pokemon.getClass().getMethod("getHeldItem$common").invoke(pokemon);
+        if (rawHeldItem instanceof ItemStack heldItem && !heldItem.isEmpty()) {
+            member.addProperty("item", Registries.ITEM.getId(heldItem.getItem()).toString());
+        }
     }
 
     private static void applyStandingsAndState(MinecraftServer server, StandingsData standings, JsonObject root) {

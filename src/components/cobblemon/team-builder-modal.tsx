@@ -38,6 +38,41 @@ interface TeamBuilderModalProps {
   trainerName?: string;
 }
 
+interface TeamBuilderSpriteProps {
+  species: string;
+  shiny?: boolean;
+  width: number;
+  height: number;
+  className?: string;
+}
+
+function TeamBuilderSprite({
+  species,
+  shiny = false,
+  width,
+  height,
+  className,
+}: TeamBuilderSpriteProps) {
+  const [useStaticFallback, setUseStaticFallback] = useState(false);
+  const animatedSprite = PokeApiService.getGen5AnimatedFrontGif(species, shiny);
+  const staticSprite = PokeApiService.getPixelSprite(species, { shiny });
+
+  return (
+    <Image
+      src={useStaticFallback ? staticSprite : animatedSprite}
+      alt={species}
+      width={width}
+      height={height}
+      className={className}
+      style={{ imageRendering: 'pixelated' }}
+      unoptimized
+      onError={() => {
+        if (!useStaticFallback) setUseStaticFallback(true);
+      }}
+    />
+  );
+}
+
 export function TeamBuilderModal({
   isOpen,
   onClose,
@@ -277,11 +312,6 @@ export function TeamBuilderModal({
               const member = team[idx];
               const isSelected = selectedSlotIdx === idx && !!member;
 
-              // Gen5 animated front GIF para slots do team builder
-              const frontGif = member
-                ? PokeApiService.getGen5AnimatedFrontGif(member.species, member.isShiny)
-                : null;
-
               const types = member ? PokeApiService.getTypesForSpecies(member.species) : [];
 
               return (
@@ -351,21 +381,14 @@ export function TeamBuilderModal({
 
                       {/* Gen5 Animated Front GIF */}
                       <div className="relative w-full h-16 flex items-center justify-center">
-                        {frontGif ? (
-                          <Image
-                            src={frontGif}
-                            alt={member.species}
-                            width={64}
-                            height={64}
-                            className="object-contain filter drop-shadow"
-                            style={{ imageRendering: 'pixelated' }}
-                            unoptimized
-                          />
-                        ) : (
-                          <div className="w-12 h-12 border border-dashed border-neutral-800 flex items-center justify-center">
-                            <span className="text-[9px] font-mono text-neutral-700">?</span>
-                          </div>
-                        )}
+                        <TeamBuilderSprite
+                          key={`${idx}-${member.species}-${Boolean(member.isShiny)}`}
+                          species={member.species}
+                          shiny={member.isShiny}
+                          width={64}
+                          height={64}
+                          className="object-contain filter drop-shadow"
+                        />
                       </div>
 
                       {/* Member Info */}
@@ -516,14 +539,13 @@ export function TeamBuilderModal({
                 <div className="flex flex-col gap-4 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-4">
                     <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden border border-[var(--border)] bg-[#0d0e13]">
-                      <Image
-                        src={PokeApiService.getGen5AnimatedFrontGif(currentMember.species, currentMember.isShiny)}
-                        alt={currentMember.species}
+                      <TeamBuilderSprite
+                        key={`${currentMember.species}-${Boolean(currentMember.isShiny)}`}
+                        species={currentMember.species}
+                        shiny={currentMember.isShiny}
                         width={80}
                         height={80}
                         className="object-contain"
-                        style={{ imageRendering: 'pixelated' }}
-                        unoptimized
                       />
                       {currentMember.isShiny && (
                         <span className="absolute top-1 right-1 text-yellow-400 text-xs">★</span>

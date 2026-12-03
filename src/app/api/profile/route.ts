@@ -19,6 +19,12 @@ function parsePokemonTeamMember(value: unknown): PokemonTeamMember | null {
     level: member.level,
     moves,
     ...(typeof member.nickname === 'string' ? { nickname: member.nickname } : {}),
+    ...(typeof member.item === 'string' ? { item: member.item } : {}),
+    ...(typeof member.ability === 'string' ? { ability: member.ability } : {}),
+    ...(member.gender === 'M' || member.gender === 'F' || member.gender === 'N'
+      ? { gender: member.gender }
+      : {}),
+    ...(typeof member.isShiny === 'boolean' ? { isShiny: member.isShiny } : {}),
   };
 }
 

@@ -341,11 +341,19 @@ export class PokeApiService {
       .join(' ');
   }
 
-  public static resolvePokemonId(speciesOrSlug: string): number | null {
-    const clean = speciesOrSlug
+  private static normalizeSpeciesSlug(speciesOrSlug: string): string | null {
+    const slug = speciesOrSlug
       .toLowerCase()
       .trim()
-      .replace(/[\s_]+/g, '-');
+      .split(':')
+      .pop()
+      ?.replace(/[\s_]+/g, '-');
+    return slug && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : null;
+  }
+
+  public static resolvePokemonId(speciesOrSlug: string): number | null {
+    const clean = this.normalizeSpeciesSlug(speciesOrSlug);
+    if (!clean) return null;
 
     const cachedPokemon = this.cache.get(clean);
     if (cachedPokemon) {
@@ -389,7 +397,12 @@ export class PokeApiService {
       : this.resolvePokemonId(speciesOrId);
 
     if (id === null) {
-      return '/pokemon-placeholder.svg';
+      const slug = typeof speciesOrId === 'string'
+        ? this.normalizeSpeciesSlug(speciesOrId)
+        : null;
+      if (!slug) return '/pokemon-placeholder.svg';
+      const folder = shiny ? 'ani-back-shiny' : 'ani-back';
+      return `https://play.pokemonshowdown.com/sprites/${folder}/${slug}.gif`;
     }
 
     if (id <= 649) {
@@ -411,7 +424,12 @@ export class PokeApiService {
       : this.resolvePokemonId(speciesOrId);
 
     if (id === null) {
-      return '/pokemon-placeholder.svg';
+      const slug = typeof speciesOrId === 'string'
+        ? this.normalizeSpeciesSlug(speciesOrId)
+        : null;
+      if (!slug) return '/pokemon-placeholder.svg';
+      const folder = shiny ? 'ani-shiny' : 'ani';
+      return `https://play.pokemonshowdown.com/sprites/${folder}/${slug}.gif`;
     }
 
     if (id <= 649) {
@@ -434,12 +452,23 @@ export class PokeApiService {
       ? speciesOrId
       : this.resolvePokemonId(speciesOrId);
 
-    if (id === null) {
-      return '/pokemon-placeholder.svg';
-    }
-
     const isBack = options?.back !== undefined ? options.back : false;
     const isShiny = !!options?.shiny;
+
+    if (id === null) {
+      if (options?.animated && typeof speciesOrId === 'string') {
+        return isBack
+          ? this.getGen5AnimatedBackGif(speciesOrId, isShiny)
+          : this.getGen5AnimatedFrontGif(speciesOrId, isShiny);
+      }
+
+      const slug = typeof speciesOrId === 'string'
+        ? this.normalizeSpeciesSlug(speciesOrId)
+        : null;
+      if (!slug) return '/pokemon-placeholder.svg';
+      const folder = isShiny ? 'dex-shiny' : 'dex';
+      return `https://play.pokemonshowdown.com/sprites/${folder}/${slug}.png`;
+    }
 
     if (options?.animated) {
       return isBack
