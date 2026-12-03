@@ -11,7 +11,6 @@ interface BattleSpriteProps {
   className?: string;
   facing?: 'front' | 'back';
   mirror?: boolean;
-  animated?: boolean;
 }
 
 export function BattleSprite({
@@ -19,21 +18,17 @@ export function BattleSprite({
   className = '',
   facing = 'front',
   mirror = false,
-  animated = true,
 }: BattleSpriteProps) {
   const [useStaticFallback, setUseStaticFallback] = useState(false);
-
   const animatedSrc =
     facing === 'back'
       ? PokeApiService.getGen5AnimatedBackGif(pokemon.species, pokemon.isShiny)
       : PokeApiService.getGen5AnimatedFrontGif(pokemon.species, pokemon.isShiny);
-
   const staticSrc = PokeApiService.getPixelSprite(pokemon.species, {
     back: facing === 'back',
     shiny: pokemon.isShiny,
   });
-
-  const src = animated && !useStaticFallback ? animatedSrc : staticSrc;
+  const src = useStaticFallback ? staticSrc : animatedSrc;
 
   return (
     <div
@@ -46,6 +41,7 @@ export function BattleSprite({
         alt={pokemon.nickname || pokemon.species}
         fill
         sizes="120px"
+        style={{ imageRendering: 'pixelated' }}
         onError={() => {
           if (!useStaticFallback) setUseStaticFallback(true);
         }}

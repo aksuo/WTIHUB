@@ -1069,7 +1069,6 @@ function StaggeredSpriteLineup({
             pokemon={mon}
             facing="front"
             mirror={side === 'left'}
-            animated
             className="h-full w-full"
           />
         </div>

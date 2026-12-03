@@ -29,6 +29,10 @@ const TEAM_SUGGESTIONS = [
   { id: 143, name: 'Snorlax' },
 ];
 
+function capitalizeFirstLetter(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+
 interface TeamBuilderModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -379,7 +383,7 @@ export function TeamBuilderModal({
                         </div>
                       </div>
 
-                      {/* Gen5 Animated Front GIF */}
+                      {/* Pixel-art animated sprite when available */}
                       <div className="relative w-full h-16 flex items-center justify-center">
                         <TeamBuilderSprite
                           key={`${idx}-${member.species}-${Boolean(member.isShiny)}`}
@@ -394,7 +398,9 @@ export function TeamBuilderModal({
                       {/* Member Info */}
                       <div>
                         <div className="flex items-center justify-between text-xs font-bold text-[var(--foreground)] truncate">
-                          <span className="truncate">{member.nickname || member.species}</span>
+                          <span className="truncate">
+                            {capitalizeFirstLetter(member.nickname || member.species)}
+                          </span>
                           {member.gender && member.gender !== 'N' && (
                             <span className={cn(
                               "text-[10px] ml-1",
@@ -472,7 +478,7 @@ export function TeamBuilderModal({
                           className="flex w-28 shrink-0 flex-col items-center border border-[var(--border)] bg-[#12141a] p-2 text-center transition hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-sm disabled:opacity-50"
                         >
                           <Image
-                            src={PokeApiService.getPixelSprite(pokemon.id)}
+                            src={PokeApiService.getPixelSprite(pokemon.name)}
                             alt=""
                             width={48}
                             height={48}
@@ -507,7 +513,7 @@ export function TeamBuilderModal({
                           className="flex w-24 shrink-0 flex-col items-center border border-[var(--border)] bg-[#12141a] p-2 text-center transition hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-sm disabled:opacity-50"
                         >
                           <Image
-                            src={PokeApiService.getPixelSprite(pokemon.id)}
+                            src={PokeApiService.getPixelSprite(pokemon.name)}
                             alt=""
                             width={44}
                             height={44}
@@ -555,7 +561,7 @@ export function TeamBuilderModal({
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-xl font-black tracking-tight text-[var(--foreground)]">
-                          {currentMember.species}
+                          {capitalizeFirstLetter(currentMember.species)}
                         </h3>
                         <span className="text-xs text-[var(--muted)]">
                           #{PokeApiService.resolvePokemonId(currentMember.species) ?? '—'}
@@ -594,9 +600,11 @@ export function TeamBuilderModal({
                     </label>
                     <input
                       type="text"
-                      value={currentMember.nickname || ''}
-                      onChange={(e) => updateCurrentMember({ nickname: e.target.value })}
-                      placeholder={currentMember.species}
+                      value={capitalizeFirstLetter(currentMember.nickname || '')}
+                      onChange={(e) =>
+                        updateCurrentMember({ nickname: capitalizeFirstLetter(e.target.value) })
+                      }
+                      placeholder={capitalizeFirstLetter(currentMember.species)}
                       className="w-full border border-[var(--border)] bg-[#0d0e13] px-3 py-2.5 text-[var(--foreground)] outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[#f42f5540]"
                     />
                   </div>
@@ -681,10 +689,10 @@ export function TeamBuilderModal({
                       <input
                         key={moveSlot}
                         type="text"
-                        value={currentMember.moves[moveSlot] || ''}
+                        value={capitalizeFirstLetter(currentMember.moves[moveSlot] || '')}
                         onChange={(e) => {
                           const updatedMoves = [...currentMember.moves];
-                          updatedMoves[moveSlot] = e.target.value;
+                          updatedMoves[moveSlot] = capitalizeFirstLetter(e.target.value);
                           updateCurrentMember({ moves: updatedMoves });
                         }}
                         placeholder={`Move ${moveSlot + 1}`}

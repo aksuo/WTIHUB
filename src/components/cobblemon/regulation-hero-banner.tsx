@@ -199,7 +199,6 @@ export function RegulationHeroBanner({
                 <BattleSprite
                   pokemon={member}
                   facing="back"
-                  animated
                   className={cn(
                     'relative h-28 w-24 transition-transform duration-200 sm:h-36 sm:w-32',
                     isHovered && '-translate-y-2 scale-105',

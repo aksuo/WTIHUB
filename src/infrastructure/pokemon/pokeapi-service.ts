@@ -388,8 +388,7 @@ export class PokeApiService {
   }
 
   /**
-   * GIF Animado em Pixel Art Autêntico de 5ª Geração (Black & White DS) DE COSTAS
-   * Prioriza o pixel art da 5ª geração; para Gen 6+, usa o Showdown pixel
+   * Usa animação pixel art da 5ª geração quando disponível; outras espécies ficam estáticas.
    */
   public static getGen5AnimatedBackGif(speciesOrId: string | number, shiny: boolean = false): string {
     const id = typeof speciesOrId === 'number'
@@ -397,12 +396,7 @@ export class PokeApiService {
       : this.resolvePokemonId(speciesOrId);
 
     if (id === null) {
-      const slug = typeof speciesOrId === 'string'
-        ? this.normalizeSpeciesSlug(speciesOrId)
-        : null;
-      if (!slug) return '/pokemon-placeholder.svg';
-      const folder = shiny ? 'ani-back-shiny' : 'ani-back';
-      return `https://play.pokemonshowdown.com/sprites/${folder}/${slug}.gif`;
+      return this.getPixelSprite(speciesOrId, { back: true, shiny });
     }
 
     if (id <= 649) {
@@ -410,13 +404,11 @@ export class PokeApiService {
       return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/back/${shinyPath}${id}.gif`;
     }
 
-    // Para Gen 6+
-    const shinyPath = shiny ? 'shiny/' : '';
-    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/back/${shinyPath}${id}.gif`;
+    return this.getPixelSprite(speciesOrId, { back: true, shiny });
   }
 
   /**
-   * GIF Animado em Pixel Art Autêntico de 5ª Geração (Black & White DS) DE FRENTE (para o Team Builder)
+   * Usa animação pixel art da 5ª geração quando disponível; outras espécies ficam estáticas.
    */
   public static getGen5AnimatedFrontGif(speciesOrId: string | number, shiny: boolean = false): string {
     const id = typeof speciesOrId === 'number'
@@ -424,12 +416,7 @@ export class PokeApiService {
       : this.resolvePokemonId(speciesOrId);
 
     if (id === null) {
-      const slug = typeof speciesOrId === 'string'
-        ? this.normalizeSpeciesSlug(speciesOrId)
-        : null;
-      if (!slug) return '/pokemon-placeholder.svg';
-      const folder = shiny ? 'ani-shiny' : 'ani';
-      return `https://play.pokemonshowdown.com/sprites/${folder}/${slug}.gif`;
+      return this.getPixelSprite(speciesOrId, { shiny });
     }
 
     if (id <= 649) {
@@ -437,8 +424,7 @@ export class PokeApiService {
       return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/${shinyPath}${id}.gif`;
     }
 
-    const shinyPath = shiny ? 'shiny/' : '';
-    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/${shinyPath}${id}.gif`;
+    return this.getPixelSprite(speciesOrId, { shiny });
   }
 
   /**
@@ -472,8 +458,17 @@ export class PokeApiService {
 
     if (options?.animated) {
       return isBack
-        ? this.getGen5AnimatedBackGif(id, isShiny)
-        : this.getGen5AnimatedFrontGif(id, isShiny);
+        ? this.getGen5AnimatedBackGif(speciesOrId, isShiny)
+        : this.getGen5AnimatedFrontGif(speciesOrId, isShiny);
+    }
+
+    if (id > 649) {
+      const slug = typeof speciesOrId === 'string'
+        ? this.normalizeSpeciesSlug(speciesOrId)
+        : Object.keys(SPECIES_TO_ID_MAP).find((species) => SPECIES_TO_ID_MAP[species] === id);
+      if (!slug) return '/pokemon-placeholder.svg';
+      const folder = isShiny ? 'dex-shiny' : 'dex';
+      return `https://play.pokemonshowdown.com/sprites/${folder}/${slug}.png`;
     }
 
     if (isBack && isShiny) {
@@ -530,14 +525,10 @@ export class PokeApiService {
       spriteUrl:
         data.sprites?.other?.['official-artwork']?.front_default ||
         `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${data.id}.png`,
-      pixelSpriteUrl:
-        data.sprites?.front_default ||
-        `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${data.id}.png`,
-      pixelBackSpriteUrl:
-        data.sprites?.back_default ||
-        `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/${data.id}.png`,
-      animatedFrontGif: this.getGen5AnimatedFrontGif(data.id),
-      animatedBackGif: this.getGen5AnimatedBackGif(data.id),
+      pixelSpriteUrl: this.getPixelSprite(data.name),
+      pixelBackSpriteUrl: this.getPixelSprite(data.name, { back: true }),
+      animatedFrontGif: this.getGen5AnimatedFrontGif(data.name),
+      animatedBackGif: this.getGen5AnimatedBackGif(data.name),
       moves: data.moves.slice(0, 50).map((m: any) => this.formatName(m.move.name)),
       baseStats: {
         hp: data.stats?.[0]?.base_stat || 70,
