@@ -19,7 +19,7 @@ export function SmpDrawer({ smp, isOpen, onClose }: SmpDrawerProps) {
 
   if (!smp) return null;
 
-  const serverIp = (smp.metadata?.serverIp as string) || 'jogar.wti.gg';
+  const serverIp = (smp.metadata?.serverIp as string) || 'enx-ext-10.enx.host:10139';
 
   const copyIp = () => {
     navigator.clipboard.writeText(serverIp);

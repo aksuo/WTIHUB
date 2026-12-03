@@ -213,7 +213,7 @@ export default function AdminPage() {
             className="mb-2 inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-400 transition hover:text-white"
           >
             <ArrowLeft className="h-4 w-4 text-[#2bb8ff]" />
-            <span>Voltar à Copa Cobblemon</span>
+            <span>Voltar à Copa WTI</span>
           </Link>
           <h1 className="pixel-heading flex items-center gap-3 text-3xl uppercase text-white sm:text-4xl">
             <Shield className="h-8 w-8 text-[#2bb8ff]" />

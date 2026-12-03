@@ -30,7 +30,7 @@ public final class WtiHubScreen extends Screen {
     private final Page page;
 
     WtiHubScreen(Page page) {
-        super(Text.literal("WTI SMP"));
+        super(Text.literal("Copa WTI"));
         this.page = page;
     }
 
@@ -82,6 +82,11 @@ public final class WtiHubScreen extends Screen {
         if (page == Page.LEAGUES && WtiSmpHubClient.canUseFunctions() && WtiSmpHubClient.isSmpStarted()) {
             addLeagueButtons(left, top);
         }
+        if (page == Page.STANDINGS
+                && WtiSmpHubClient.canUseFunctions()
+                && WtiSmpHubClient.getStandings().eventTitle().startsWith("Placar local")) {
+            addLocalPointButtons(left, top);
+        }
     }
 
     private void addGenerationButtons(int left, int top) {
@@ -113,6 +118,27 @@ public final class WtiHubScreen extends Screen {
         }
     }
 
+    private void addLocalPointButtons(int left, int top) {
+        List<StandingsData.Standing> rows = WtiSmpHubClient.getStandings().standings().stream()
+                .sorted(Comparator.comparingInt(StandingsData.Standing::points).reversed()
+                        .thenComparing(StandingsData.Standing::username, String.CASE_INSENSITIVE_ORDER))
+                .limit(6)
+                .toList();
+        int[] adjustments = {-5, -1, 1, 5};
+        for (int index = 0; index < rows.size(); index++) {
+            String playerName = rows.get(index).username();
+            int y = top + 94 + index * 18;
+            for (int buttonIndex = 0; buttonIndex < adjustments.length; buttonIndex++) {
+                int adjustment = adjustments[buttonIndex];
+                String label = (adjustment > 0 ? "+" : "") + adjustment;
+                addDrawableChild(ButtonWidget.builder(Text.literal(label), button ->
+                                WtiSmpHubClient.sendHubAction("ADJUST_POINTS", adjustment, false, playerName))
+                        .dimensions(left + 248 + buttonIndex * 27, y, 25, 16)
+                        .build());
+            }
+        }
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, 0x99000000);
@@ -120,7 +146,7 @@ public final class WtiHubScreen extends Screen {
         int top = panelTop();
         drawPanel(context, left, top);
         drawPixelBall(context, left + 14, top + 11);
-        context.drawTextWithShadow(textRenderer, Text.literal("COPA COBBLEMON"), left + 36, top + 11, COLOR_GOLD);
+        context.drawTextWithShadow(textRenderer, Text.literal("COPA WTI"), left + 36, top + 11, COLOR_GOLD);
         context.drawTextWithShadow(textRenderer,
                 Text.literal("CAP " + leagueCap(WtiSmpHubClient.getCurrentWeek())),
                 left + PANEL_WIDTH - 58, top + 12, COLOR_GREEN);
@@ -140,6 +166,8 @@ public final class WtiHubScreen extends Screen {
 
     private void renderStandings(DrawContext context, int left, int top) {
         StandingsData snapshot = WtiSmpHubClient.getStandings();
+        boolean localStandings = snapshot.eventTitle().startsWith("Placar local");
+        boolean canAdjustLocalPoints = localStandings && WtiSmpHubClient.canUseFunctions();
         context.drawTextWithShadow(textRenderer, Text.literal(snapshot.eventTitle()),
                 left + 14, top + 64, COLOR_GOLD);
 
@@ -165,8 +193,9 @@ public final class WtiHubScreen extends Screen {
 
         context.drawTextWithShadow(textRenderer, Text.literal("#  TREINADOR"),
                 left + 16, tableStartY, COLOR_MUTED);
-        context.drawTextWithShadow(textRenderer, Text.literal("V-E-D   PTS"),
-                left + PANEL_WIDTH - 92, tableStartY, COLOR_MUTED);
+        context.drawTextWithShadow(textRenderer,
+                Text.literal(canAdjustLocalPoints ? "PONTOS" : "V-E-D   PTS"),
+                canAdjustLocalPoints ? left + 208 : left + PANEL_WIDTH - 92, tableStartY, COLOR_MUTED);
 
         List<StandingsData.Standing> rows = snapshot.standings().stream()
                 .sorted(Comparator.comparingInt(StandingsData.Standing::points).reversed()
@@ -176,7 +205,7 @@ public final class WtiHubScreen extends Screen {
         int yCursor = tableStartY + 15;
         if (rows.isEmpty()) {
             context.drawCenteredTextWithShadow(textRenderer,
-                    Text.literal("Aguardando campeonato ativo no site."),
+                    Text.literal("Nenhum treinador conectado."),
                     left + PANEL_WIDTH / 2, yCursor + 12, COLOR_MUTED);
         } else {
             for (int index = 0; index < Math.min(rows.size(), 6); index++) {
@@ -187,11 +216,16 @@ public final class WtiHubScreen extends Screen {
                 context.drawTextWithShadow(textRenderer,
                         Text.literal((index + 1) + ". " + row.displayName()),
                         left + 18, y, index == 0 ? COLOR_GOLD : 0xFFFFFFFF);
-                String stats = row.wins() + "-" + row.draws() + "-" + row.losses();
-                context.drawTextWithShadow(textRenderer, Text.literal(stats),
-                        left + PANEL_WIDTH - 92, y, COLOR_MUTED);
-                context.drawTextWithShadow(textRenderer, Text.literal(String.valueOf(row.points())),
-                        left + PANEL_WIDTH - 36, y, COLOR_GOLD);
+                if (!canAdjustLocalPoints) {
+                    String stats = row.wins() + "-" + row.draws() + "-" + row.losses();
+                    context.drawTextWithShadow(textRenderer, Text.literal(stats),
+                            left + PANEL_WIDTH - 92, y, COLOR_MUTED);
+                    context.drawTextWithShadow(textRenderer, Text.literal(String.valueOf(row.points())),
+                            left + PANEL_WIDTH - 36, y, COLOR_GOLD);
+                } else {
+                    context.drawTextWithShadow(textRenderer, Text.literal(String.valueOf(row.points())),
+                            left + 208, y, COLOR_GOLD);
+                }
             }
             yCursor += Math.min(rows.size(), 6) * 18 + 10;
         }
@@ -217,6 +251,16 @@ public final class WtiHubScreen extends Screen {
                 yCursor += 14;
             }
         }
+
+        if (localStandings) {
+            int helpY = top + PANEL_HEIGHT - 35;
+            context.drawTextWithShadow(textRenderer, Text.literal("PONTOS LOCAIS · admin:"),
+                    left + 16, helpY, COLOR_BORDER);
+            context.drawTextWithShadow(textRenderer, Text.literal(canAdjustLocalPoints
+                            ? "Use −5 / −1 / +1 / +5 para atualizar a pontuação."
+                            : "O admin pode ajustar os pontos pelo painel."),
+                    left + 16, helpY + 12, COLOR_MUTED);
+        }
     }
 
     private void renderRegions(DrawContext context, int left, int top) {
@@ -235,7 +279,7 @@ public final class WtiHubScreen extends Screen {
             return;
         }
 
-        String[] regions = {"Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea"};
+        String[] regions = {"Copa WTI", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea"};
         for (int index = 0; index < regions.length; index++) {
             int gen = index + 1;
             int y = top + 89 + index * 26;
@@ -259,7 +303,7 @@ public final class WtiHubScreen extends Screen {
                 Text.literal("Ativa: " + leagueName(week) + " (Cap " + leagueCap(week) + ")"),
                 left + 16, top + 82, COLOR_GREEN);
         context.drawTextWithShadow(textRenderer,
-                Text.literal("Sincroniza automaticamente com o site e Supabase."),
+                Text.literal("Estado e progressão salvos neste mundo."),
                 left + 16, top + 96, COLOR_MUTED);
     }
 

@@ -40,7 +40,7 @@ export async function POST(request: Request) {
 
     const title = typeof body.title === 'string' && body.title.trim()
       ? body.title.trim().slice(0, 120)
-      : `Copa Cobblemon · Semana 0${weekNumber} · Temporada ${seasonNumber}`;
+      : `Copa WTI · Semana 0${weekNumber} · Temporada ${seasonNumber}`;
     const { data: eventId, error: startError } = await supabase.rpc('open_championship_registration', {
       p_week_number: weekNumber,
       p_season_number: seasonNumber,

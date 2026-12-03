@@ -113,7 +113,7 @@ export function RegulationHeroBanner({
             className="h-7 w-7 object-contain [image-rendering:pixelated]"
           />
           <span className="font-mono text-xs font-bold uppercase tracking-[0.18em] text-slate-300">
-            KANTO // SEMANA {String(currentWeek.weekNumber).padStart(2, '0')}
+            COPA WTI // SEMANA {String(currentWeek.weekNumber).padStart(2, '0')}
           </span>
         </div>
 
@@ -147,7 +147,7 @@ export function RegulationHeroBanner({
           {leagueName}
         </h1>
         <p className="mt-3 text-sm text-slate-300">
-          Esquadrão confirmado para os confrontos desta etapa da Copa Cobblemon.
+          Esquadrão confirmado para os confrontos desta etapa da Copa WTI.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">

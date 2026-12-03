@@ -31,7 +31,7 @@ const BADGE_CONFIG_BY_WEEK: Record<
   },
   3: {
     maxBadges: 4,
-    description: 'Até 4 Insígnias permitidas. Desbloqueio das rotas centrais de Kanto/Johto.',
+    description: 'Até 4 Insígnias permitidas. Avance na progressão da Copa WTI.',
     allowedBadges: [
       { name: 'Insígnia da Rocha', city: 'Pewter Gym', iconColor: '#AFA981' },
       { name: 'Insígnia da Cascata', city: 'Cerulean Gym', iconColor: '#6890F0' },
@@ -41,7 +41,7 @@ const BADGE_CONFIG_BY_WEEK: Record<
   },
   4: {
     maxBadges: 8,
-    description: 'Clímax da Taça WTI. Todas as 8 Insígnias oficiais necessárias para a grande final.',
+    description: 'Clímax da Copa WTI. Todas as 8 Insígnias oficiais necessárias para a grande final.',
     allowedBadges: [
       { name: 'Todas as 8 Insígnias de Ginásio', city: 'Liga Pokémon', iconColor: '#FFD700' },
     ],

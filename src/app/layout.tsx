@@ -36,8 +36,8 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'WTI HUB · Copa Cobblemon',
-  description: 'Hub oficial dos servidores WTI e da Copa Cobblemon em Kanto.',
+  title: 'WTI HUB · Copa WTI',
+  description: 'Hub oficial dos servidores WTI e da Copa WTI.',
 };
 
 export default async function RootLayout({
@@ -70,11 +70,11 @@ export default async function RootLayout({
                 <div className="flex items-center gap-2.5">
                   <span className="h-2.5 w-2.5 rounded-xs bg-[#4ade80] shadow-[0_0_8px_#4ade80]" />
                   <span className="font-mono font-bold tracking-wider text-slate-200">
-                    WTI HUB // COBBLEMON.WTI.GG
+                    WTI HUB // ENX-EXT-10.ENX.HOST:10139
                   </span>
                 </div>
                 <p className="font-mono text-[11px] text-slate-500">
-                  TEMPORADA 01 · REGIÃO DE KANTO · FORMATO SINGLES 6V6
+                  COPA WTI · TEMPORADA 01 · FORMATO SINGLES 6V6
                 </p>
               </div>
             </footer>

@@ -16,6 +16,7 @@ import net.minecraft.resource.ResourcePackProfile;
 import net.minecraft.scoreboard.ScoreHolder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.wti.hub.network.HubActionPayload;
 import net.wti.hub.network.HubStatePayload;
@@ -26,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -34,6 +36,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,12 +47,16 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 public final class WtiSmpHubMod implements ModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("WTI SMP Hub");
     private static final String POINTS_OBJECTIVE = "wti_points";
     private static final String REGIONS_OBJECTIVE = "wtismp_regions";
     private static final String WEEK_OBJECTIVE = "wtismp_week";
+    private static final String BIRD_TEAM_ADVANCEMENT = "smp_cobble:pedrao/nao_aguento_mais";
+    private static final String BIRD_TEAM_MARKER = "wti_pedrao_birds_awarded";
+    private static final int BIRD_TEAM_CHECK_INTERVAL_TICKS = 20;
     private static final long SYNC_INTERVAL_TICKS = 400; // ~20 seconds
     private static final long HUB_STATE_REQUEST_INTERVAL_MS = 500;
     private static final AtomicBoolean PACK_RELOAD_IN_FLIGHT = new AtomicBoolean();
@@ -61,15 +68,50 @@ public final class WtiSmpHubMod implements ModInitializer {
     private static final Map<UUID, Long> LAST_MENU_REQUEST = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_HUB_STATE_REQUEST = new ConcurrentHashMap<>();
     private static volatile StandingsData currentStandings = StandingsData.empty();
+    private static volatile boolean bridgeOnline;
     private static BridgeConfig bridgeConfig;
     private static long ticksUntilSync;
+    private static int ticksUntilBirdTeamCheck;
+    private static Object cobblemonStorage;
+    private static Method playerPartyGetter;
+    private static final Map<String, List<CaptureAward>> CAPTURE_AWARDS = buildCaptureAwards();
+    private static final Set<String> BIRD_SPECIES = Set.of(
+            "pidgey", "pidgeotto", "pidgeot", "spearow", "fearow", "farfetchd", "doduo", "dodrio",
+            "articuno", "zapdos", "moltres", "hoothoot", "noctowl", "natu", "xatu", "murkrow",
+            "honchkrow", "delibird", "skarmory", "torchic", "combusken", "blaziken", "taillow",
+            "swellow", "wingull", "pelipper", "swablu", "altaria", "starly", "staravia", "staraptor",
+            "piplup", "prinplup", "empoleon", "chatot", "pidove", "tranquill", "unfezant", "ducklett",
+            "swanna", "rufflet", "braviary", "vullaby", "mandibuzz", "fletchling", "fletchinder",
+            "talonflame", "rowlet", "dartrix", "decidueye", "pikipek", "trumbeak", "toucannon",
+            "oricorio", "cramorant", "rookidee", "corvisquire", "corviknight", "wattrel", "kilowattrel",
+            "squawkabilly", "bombirdier", "flamigo", "hooh", "lugia", "yveltal"
+    );
+    private static final List<SpeciesPool> SPECIES_POOLS = List.of(
+            new SpeciesPool("smp_cobble:pedrao/passo2_planta", "wti_plant_pool_", Set.of(
+                    "bulbasaur", "ivysaur", "venusaur", "oddish", "gloom", "vileplume", "bellsprout",
+                    "weepinbell", "victreebel", "exeggcute", "exeggutor", "tangela", "chikorita", "bayleef",
+                    "meganium", "hoppip", "jumpluff", "sunkern", "sunflora", "treecko", "grovyle", "sceptile",
+                    "lotad", "lombre", "ludicolo", "shroomish", "breloom", "roselia", "roserade", "tropius",
+                    "turtwig", "torterra", "leafeon", "tangrowth", "ferroseed", "ferrothorn", "snivy", "servine",
+                    "serperior", "cottonee", "whimsicott", "petilil", "lilligant", "chespin", "chesnaught",
+                    "rowlet", "decidueye", "fomantis", "lurantis", "smoliv", "dolliv", "arboliva", "sprigatito",
+                    "floragato", "meowscarada"
+            )),
+            new SpeciesPool("smp_cobble:raziel/secret_caes", "wti_canid_pool_", Set.of(
+                    "growlithe", "arcanine", "houndour", "houndoom", "poochyena", "mightyena", "smeargle",
+                    "rockruff", "lycanroc", "yamper", "boltund", "lillipup", "herdier", "stoutland", "nickit",
+                    "thievul", "fidough", "dachsbun", "maschiff", "mabosstiff", "snubbull", "granbull", "riolu",
+                    "lucario", "zacian", "zamazenta"
+            ))
+    );
 
     private static final String[] REGION_NAMES = {
-            "Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea"
+            "Copa WTI", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea"
     };
 
     @Override
     public void onInitialize() {
+        registerCobblemonHooks();
         PayloadTypeRegistry.playC2S().register(RequestStandingsPayload.ID, RequestStandingsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(StandingsPayload.ID, StandingsPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(RequestHubStatePayload.ID, RequestHubStatePayload.CODEC);
@@ -78,6 +120,8 @@ public final class WtiSmpHubMod implements ModInitializer {
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             ticksUntilSync = 0;
+            ticksUntilBirdTeamCheck = 0;
+            bridgeOnline = false;
             ensureScoreboardObjectives(server);
             bridgeConfig = loadBridgeConfig();
             if (bridgeConfig == null) {
@@ -93,11 +137,18 @@ public final class WtiSmpHubMod implements ModInitializer {
             LAST_HUB_STATE_REQUEST.clear();
             SYNC_IN_FLIGHT.set(false);
             PACK_RELOAD_IN_FLIGHT.set(false);
+            ticksUntilBirdTeamCheck = 0;
             currentStandings = StandingsData.empty();
+            bridgeOnline = false;
             bridgeConfig = null;
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            ticksUntilBirdTeamCheck++;
+            if (ticksUntilBirdTeamCheck >= BIRD_TEAM_CHECK_INTERVAL_TICKS) {
+                ticksUntilBirdTeamCheck = 0;
+                checkBirdTeamAdvancements(server);
+            }
             if (bridgeConfig == null) {
                 return;
             }
@@ -111,7 +162,7 @@ public final class WtiSmpHubMod implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             applyPlayerPoints(server, handler.player);
             ServerPlayNetworking.send(handler.player, buildHubState(server));
-            ServerPlayNetworking.send(handler.player, new StandingsPayload(currentStandings.toWireJson()));
+            sendStandings(server, handler.player);
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -131,8 +182,7 @@ public final class WtiSmpHubMod implements ModInitializer {
                     if (bridgeConfig != null) {
                         requestStandingsSync(context.server());
                     }
-                    ServerPlayNetworking.send(context.player(),
-                            new StandingsPayload(currentStandings.toWireJson()));
+                    sendStandings(context.server(), context.player());
                 }));
 
         ServerPlayNetworking.registerGlobalReceiver(RequestHubStatePayload.ID, (payload, context) ->
@@ -151,6 +201,240 @@ public final class WtiSmpHubMod implements ModInitializer {
                 context.server().execute(() -> handleOperatorAction(context.server(), context.player(), payload)));
     }
 
+    private static void registerCobblemonHooks() {
+        try {
+            Class<?> cobblemonClass = Class.forName("com.cobblemon.mod.common.Cobblemon");
+            Object cobblemon = cobblemonClass.getField("INSTANCE").get(null);
+            cobblemonStorage = cobblemonClass.getMethod("getStorage").invoke(cobblemon);
+            playerPartyGetter = cobblemonStorage.getClass()
+                    .getMethod("getParty", ServerPlayerEntity.class);
+            if (!Iterable.class.isAssignableFrom(playerPartyGetter.getReturnType())) {
+                throw new IllegalStateException("Cobblemon player party store is not iterable.");
+            }
+
+            Class<?> eventsClass = Class.forName("com.cobblemon.mod.common.api.events.CobblemonEvents");
+            Class<?> priorityClass = Class.forName("com.cobblemon.mod.common.api.Priority");
+            Method subscribe = Class.forName("com.cobblemon.mod.common.api.reactive.Observable")
+                    .getMethod("subscribe", priorityClass, Consumer.class);
+            Object normalPriority = priorityClass.getField("NORMAL").get(null);
+            Object highestPriority = priorityClass.getField("HIGHEST").get(null);
+
+            subscribe.invoke(
+                    eventsClass.getField("POKEMON_CAPTURED").get(null),
+                    normalPriority,
+                    (Consumer<Object>) WtiSmpHubMod::onPokemonCaptured
+            );
+            subscribe.invoke(
+                    eventsClass.getField("EVOLUTION_COMPLETE").get(null),
+                    normalPriority,
+                    (Consumer<Object>) WtiSmpHubMod::onPokemonEvolved
+            );
+            subscribe.invoke(
+                    eventsClass.getField("POKEMON_ENTITY_SPAWN").get(null),
+                    highestPriority,
+                    (Consumer<Object>) WtiSmpHubMod::onNaturalPokemonSpawn
+            );
+            LOGGER.info("Registered Cobblemon capture/evolution advancements, party checks and natural spawn generation guard.");
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Unable to register Cobblemon integration hooks.", exception);
+        }
+    }
+
+    private static Map<String, List<CaptureAward>> buildCaptureAwards() {
+        Map<String, List<CaptureAward>> awards = new HashMap<>();
+        addCaptureAwards(awards, "fritz", "passo1_tyranitar", List.of("tyranitar"));
+        addCaptureAwards(awards, "fritz", "passo2_estrategia",
+                List.of("tyranitar", "metagross", "salamence", "swampert", "breloom", "skarmory"));
+        addCaptureAwards(awards, "fritz", "passo3_lugia", List.of("lugia"));
+        addCaptureAwards(awards, "fritz", "secret_calma", List.of("gardevoir", "lopunny"));
+
+        addCaptureAwards(awards, "raziel", "passo1_electivire", List.of("electivire"));
+        addCaptureAwards(awards, "raziel", "passo2_vanguarda",
+                List.of("electivire", "scizor", "aerodactyl", "houndoom", "aggron", "salamence"));
+        addCaptureAwards(awards, "raziel", "passo3_hooh", List.of("hooh"));
+
+        addCaptureAwards(awards, "toisao", "passo1_charizard", List.of("charizard"));
+        addCaptureAwards(awards, "toisao", "passo2_alviverde",
+                List.of("charizard", "dragonite", "venusaur", "scyther", "sceptile", "flygon"));
+        addCaptureAwards(awards, "toisao", "passo3_rayquaza", List.of("rayquaza"));
+
+        addCaptureAwards(awards, "gabriel", "passo1_venusaur", List.of("venusaur"));
+        addCaptureAwards(awards, "gabriel", "passo2_anarquistas",
+                List.of("primeape", "electrode", "slowbro", "wobbuffet", "spinda", "exploud"));
+        addCaptureAwards(awards, "gabriel", "passo3_groudon", List.of("groudon"));
+        addCaptureAwards(awards, "gabriel", "secret_nastyscarecrow", List.of("hypno"));
+
+        addCaptureAwards(awards, "ju", "passo1_meganium", List.of("meganium"));
+        addCaptureAwards(awards, "ju", "passo2_johto",
+                List.of("meganium", "ampharos", "sudowoodo", "heracross", "umbreon", "espeon"));
+        addCaptureAwards(awards, "ju", "passo3_entei", List.of("entei"));
+        addCaptureAwards(awards, "ju", "secret_carinha_feliz", List.of("ditto"));
+
+        addCaptureAwards(awards, "pedrao", "passo1_exeggutor", List.of("exeggutor"));
+        addCaptureAwards(awards, "pedrao", "passo3_kyogre", List.of("kyogre"));
+
+        awards.replaceAll((species, speciesAwards) -> List.copyOf(speciesAwards));
+        return Map.copyOf(awards);
+    }
+
+    private static void addCaptureAwards(
+            Map<String, List<CaptureAward>> awards,
+            String trainer,
+            String advancementPath,
+            List<String> speciesIds
+    ) {
+        String advancementId = "smp_cobble:" + trainer + "/" + advancementPath;
+        for (String speciesId : speciesIds) {
+            awards.computeIfAbsent(speciesId, ignored -> new ArrayList<>())
+                    .add(new CaptureAward(advancementId, "cobblemon:" + speciesId));
+        }
+    }
+
+    private static void onPokemonCaptured(Object event) {
+        try {
+            Object pokemon = event.getClass().getMethod("getPokemon").invoke(event);
+            Object species = pokemon.getClass().getMethod("getSpecies").invoke(pokemon);
+            String speciesId = eventSpeciesId(species);
+            ServerPlayerEntity player = (ServerPlayerEntity) event.getClass().getMethod("getPlayer").invoke(event);
+            MinecraftServer server = player.getServer();
+            if (server == null) return;
+            schedulePokemonAdvancements(server, player, speciesId);
+        } catch (ReflectiveOperationException exception) {
+            LOGGER.error("Unable to process a Cobblemon capture for trainer advancements.", exception);
+        }
+    }
+
+    private static void onPokemonEvolved(Object event) {
+        try {
+            Object pokemon = event.getClass().getMethod("getPokemon").invoke(event);
+            Object species = pokemon.getClass().getMethod("getSpecies").invoke(pokemon);
+            Object owner = pokemon.getClass().getMethod("getOwnerPlayer").invoke(pokemon);
+            if (!(owner instanceof ServerPlayerEntity player)) return;
+
+            MinecraftServer server = player.getServer();
+            if (server == null) return;
+            schedulePokemonAdvancements(server, player, eventSpeciesId(species));
+        } catch (ReflectiveOperationException exception) {
+            LOGGER.error("Unable to process a Cobblemon evolution for trainer advancements.", exception);
+        }
+    }
+
+    private static void schedulePokemonAdvancements(
+            MinecraftServer server,
+            ServerPlayerEntity player,
+            String speciesId
+    ) {
+        List<CaptureAward> awards = CAPTURE_AWARDS.getOrDefault(speciesId, List.of());
+        boolean belongsToPool = SPECIES_POOLS.stream().anyMatch(pool -> pool.speciesIds().contains(speciesId));
+        if (awards.isEmpty() && !belongsToPool) return;
+
+        server.execute(() -> {
+            String playerName = player.getGameProfile().getName();
+            for (CaptureAward award : awards) {
+                execute(server, "advancement grant " + playerName
+                        + " only " + award.advancementId() + " \"" + award.criterion() + "\"");
+            }
+
+            for (SpeciesPool pool : SPECIES_POOLS) {
+                if (!pool.speciesIds().contains(speciesId)) continue;
+
+                String speciesTag = pool.tagPrefix() + speciesId;
+                if (player.getCommandTags().contains(speciesTag)) continue;
+                player.addCommandTag(speciesTag);
+
+                int progress = 0;
+                for (String pooledSpecies : pool.speciesIds()) {
+                    if (player.getCommandTags().contains(pool.tagPrefix() + pooledSpecies)) progress++;
+                }
+                if (progress <= 6) {
+                    execute(server, "advancement grant " + playerName + " only "
+                            + pool.advancementId() + " \"pool_" + progress + "\"");
+                }
+            }
+        });
+    }
+
+    private static void checkBirdTeamAdvancements(MinecraftServer server) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (player.getCommandTags().contains(BIRD_TEAM_MARKER)) continue;
+
+            try {
+                Object partyStore = playerPartyGetter.invoke(cobblemonStorage, player);
+                if (!(partyStore instanceof Iterable<?> party)) {
+                    LOGGER.error("Cobblemon party store is not iterable for {}.", player.getGameProfile().getName());
+                    continue;
+                }
+
+                int birdsInParty = 0;
+                for (Object pokemon : party) {
+                    if (pokemon == null) continue;
+                    Object species = pokemon.getClass().getMethod("getSpecies").invoke(pokemon);
+                    if (BIRD_SPECIES.contains(eventSpeciesId(species))) birdsInParty++;
+                }
+
+                if (birdsInParty >= 6 && execute(server,
+                        "advancement grant " + player.getGameProfile().getName()
+                                + " only " + BIRD_TEAM_ADVANCEMENT + " birds_6")) {
+                    player.addCommandTag(BIRD_TEAM_MARKER);
+                }
+            } catch (ReflectiveOperationException exception) {
+                LOGGER.error("Unable to inspect Cobblemon party for {}.", player.getGameProfile().getName(), exception);
+            }
+        }
+    }
+
+    private static void onNaturalPokemonSpawn(Object event) {
+        try {
+            Object entity = event.getClass().getMethod("getEntity").invoke(event);
+            Object pokemon = entity.getClass().getMethod("getPokemon").invoke(entity);
+            Object species = pokemon.getClass().getMethod("getSpecies").invoke(pokemon);
+            int dexNumber = ((Number) species.getClass().getMethod("getNationalPokedexNumber").invoke(species)).intValue();
+            Object spawnablePosition = event.getClass().getMethod("getSpawnablePosition").invoke(event);
+            Object world = spawnablePosition.getClass().getMethod("getWorld").invoke(spawnablePosition);
+            if (!(world instanceof ServerWorld serverWorld)) return;
+
+            MinecraftServer server = serverWorld.getServer();
+            if (!isSmpStarted(server)) return;
+
+            int generation = pokemonGeneration(dexNumber);
+            if (generation == 0 || getScore(server, "#gen" + generation, REGIONS_OBJECTIVE) != 1) {
+                event.getClass().getMethod("cancel").invoke(event);
+            }
+        } catch (ReflectiveOperationException exception) {
+            LOGGER.error("Unable to enforce the active generation for a natural Cobblemon spawn.", exception);
+        }
+    }
+
+    private static String eventSpeciesId(Object species) throws ReflectiveOperationException {
+        String identifier = species.getClass().getMethod("getResourceIdentifier").invoke(species).toString();
+        int separator = identifier.indexOf(':');
+        return separator >= 0 ? identifier.substring(separator + 1) : identifier;
+    }
+
+    private static boolean isSmpStarted(MinecraftServer server) {
+        if (getScore(server, "#smp_started", REGIONS_OBJECTIVE) == 1
+                || getScore(server, "#gen1_lock", REGIONS_OBJECTIVE) == 1) {
+            return true;
+        }
+        for (int generation = 1; generation <= 9; generation++) {
+            if (getScore(server, "#gen" + generation, REGIONS_OBJECTIVE) == 1) return true;
+        }
+        return false;
+    }
+
+    private static int pokemonGeneration(int dexNumber) {
+        if (dexNumber >= 1 && dexNumber <= 151) return 1;
+        if (dexNumber >= 152 && dexNumber <= 251) return 2;
+        if (dexNumber >= 252 && dexNumber <= 386) return 3;
+        if (dexNumber >= 387 && dexNumber <= 493) return 4;
+        if (dexNumber >= 494 && dexNumber <= 649) return 5;
+        if (dexNumber >= 650 && dexNumber <= 721) return 6;
+        if (dexNumber >= 722 && dexNumber <= 809) return 7;
+        if (dexNumber >= 810 && dexNumber <= 905) return 8;
+        if (dexNumber >= 906 && dexNumber <= 1025) return 9;
+        return 0;
+    }
+
     private static boolean hasOperatorPermission(MinecraftServer server, ServerPlayerEntity player) {
         return player.hasPermissionLevel(2)
                 || (server.isSingleplayer() && server.isHost(player.getGameProfile()));
@@ -165,6 +449,30 @@ public final class WtiSmpHubMod implements ModInitializer {
         ensureScoreboardObjectives(server);
         String action = payload.action();
 
+        if ("ADJUST_POINTS".equals(action)) {
+            if (bridgeOnline && !currentStandings.standings().isEmpty()) {
+                player.sendMessage(Text.literal("§c[WTI] O placar do campeonato está sincronizado; ajuste os pontos no site."), false);
+                return;
+            }
+            int delta = payload.targetValue();
+            if (delta != -5 && delta != -1 && delta != 1 && delta != 5) return;
+            String targetName = payload.targetName();
+            if (targetName == null || targetName.length() > 16) return;
+            ServerPlayerEntity target = server.getPlayerManager().getPlayer(targetName);
+            if (target == null) {
+                player.sendMessage(Text.literal("§c[WTI] Esse jogador não está conectado."), false);
+                return;
+            }
+
+            int currentPoints = getScore(server, target.getGameProfile().getName(), POINTS_OBJECTIVE);
+            int updatedPoints = (int) Math.max(0, Math.min(1_000_000L, (long) currentPoints + delta));
+            setScore(server, target.getGameProfile().getName(), POINTS_OBJECTIVE, updatedPoints);
+            player.sendMessage(Text.literal("§a[WTI] Pontuação local de " + target.getGameProfile().getName()
+                    + ": " + updatedPoints + " pontos."), false);
+            broadcastStandings(server);
+            return;
+        }
+
         if ("START_SMP".equals(action)) {
             if (buildHubState(server).smpStarted()) {
                 player.sendMessage(Text.literal("§e[WTI] O SMP já foi iniciado; a progressão atual foi preservada."), false);
@@ -176,12 +484,14 @@ public final class WtiSmpHubMod implements ModInitializer {
             packManager.scanPacks();
             List<String> stageOneIds = findPackIds(packManager, "wtismp-kanto-stage1");
             List<String> gen1OffIds = findPackIds(packManager, "wtismp-gen1-off");
-            if (stageOneIds.isEmpty() || gen1OffIds.isEmpty()) {
-                player.sendMessage(Text.literal("§c[WTI] Faltam os datapacks Stage 1 ou Gen1-Off; o SMP não foi iniciado."), false);
+            List<String> spawnLockIds = findPackIds(packManager, "zz_wtismp-kanto-gen1");
+            if (stageOneIds.isEmpty() || gen1OffIds.isEmpty() || spawnLockIds.isEmpty()) {
+                player.sendMessage(Text.literal("§c[WTI] Faltam o datapack principal de bloqueio, Stage 1 ou Gen1-Off; o SMP não foi iniciado."), false);
                 return;
             }
 
             Set<String> enabled = new LinkedHashSet<>(packManager.getEnabledIds());
+            enabled.addAll(spawnLockIds);
             for (ResourcePackProfile profile : packManager.getProfiles()) {
                 String idLower = profile.getId().toLowerCase(Locale.ROOT);
                 if (idLower.contains("wtismp-gen") && idLower.contains("spawns")) {
@@ -193,9 +503,10 @@ public final class WtiSmpHubMod implements ModInitializer {
                 }
             }
             enabled.addAll(gen1OffIds);
+            enabled.addAll(stageOneIds);
             LinkedHashSet<String> prioritized = prioritizeEnabledPacks(
                     enabled,
-                    combinePackIds(stageOneIds, gen1OffIds)
+                    combinePackIds(combinePackIds(stageOneIds, gen1OffIds), spawnLockIds)
             );
             reloadPacks(server, prioritized, player, () -> {
                 setScore(server, "#smp_started", REGIONS_OBJECTIVE, 1);
@@ -206,9 +517,9 @@ public final class WtiSmpHubMod implements ModInitializer {
                 setScore(server, "#week", WEEK_OBJECTIVE, 1);
                 setScore(server, "#level_cap", WEEK_OBJECTIVE, 20);
                 execute(server, "title @a times 10 70 20");
-                execute(server, "title @a title {\"text\":\"WTI SMP\",\"color\":\"aqua\",\"bold\":true}");
-                execute(server, "title @a subtitle {\"text\":\"Kanto · Semana 01 · Cap 20\",\"color\":\"gold\"}");
-                broadcastAll(server, "§b[WTI] §aSMP iniciado! Spawns naturais travados e Semana 01 (Cap 20) ativada.");
+                execute(server, "title @a title {\"text\":\"Copa WTI\",\"color\":\"aqua\",\"bold\":true}");
+                execute(server, "title @a subtitle {\"text\":\"Copa WTI · Semana 01 · Cap 20\",\"color\":\"gold\"}");
+                broadcastAll(server, "§b[Copa WTI] §aSMP iniciado! Spawns naturais travados e Semana 01 (Cap 20) ativada.");
                 broadcastHubState(server);
                 pushServerStateToSite(server);
             });
@@ -229,12 +540,14 @@ public final class WtiSmpHubMod implements ModInitializer {
             packManager.scanPacks();
             List<String> matchedPacks = findGenerationPackIds(packManager, gen);
             List<String> gen1OffIds = gen == 1 ? findPackIds(packManager, "wtismp-gen1-off") : List.of();
-            if (matchedPacks.isEmpty() || (gen == 1 && gen1OffIds.isEmpty())) {
-                player.sendMessage(Text.literal("§c[WTI] Datapack da geração não encontrado; nenhum estado foi alterado."), false);
+            List<String> spawnLockIds = findPackIds(packManager, "zz_wtismp-kanto-gen1");
+            if (matchedPacks.isEmpty() || spawnLockIds.isEmpty() || (gen == 1 && gen1OffIds.isEmpty())) {
+                player.sendMessage(Text.literal("§c[WTI] Datapack da geração ou bloqueio principal não encontrado; nenhum estado foi alterado."), false);
                 return;
             }
 
             Set<String> enabled = new LinkedHashSet<>(packManager.getEnabledIds());
+            enabled.addAll(spawnLockIds);
             if (nextState) {
                 enabled.addAll(matchedPacks);
                 enabled.removeAll(gen1OffIds);
@@ -243,15 +556,14 @@ public final class WtiSmpHubMod implements ModInitializer {
                 enabled.addAll(gen1OffIds);
             }
 
-            List<String> priorityIds = activeStagePackIds(packManager, enabled);
-            priorityIds.addAll(gen1OffIds);
+            List<String> priorityIds = spawnPackPriorityIds(packManager, enabled);
             reloadPacks(server, prioritizeEnabledPacks(enabled, priorityIds), player, () -> {
                 setScore(server, "#gen" + gen, REGIONS_OBJECTIVE, nextState ? 1 : 0);
                 if (gen == 1) {
                     setScore(server, "#gen1_lock", REGIONS_OBJECTIVE, nextState ? 0 : 1);
                 }
-                String regionLabel = REGION_NAMES[gen - 1];
-                broadcastAll(server, "§b[WTI] §fGeração §e" + regionLabel + "§f: " + (nextState ? "§aATIVADA" : "§cDESATIVADA"));
+                String regionLabel = gen == 1 ? REGION_NAMES[0] : "Geração " + REGION_NAMES[gen - 1];
+                broadcastAll(server, "§b[Copa WTI] §f" + regionLabel + ": " + (nextState ? "§aATIVADA" : "§cDESATIVADA"));
                 broadcastHubState(server);
                 pushServerStateToSite(server);
             });
@@ -269,13 +581,19 @@ public final class WtiSmpHubMod implements ModInitializer {
             int cap = leagueCap(week);
             ResourcePackManager packManager = server.getDataPackManager();
             Set<String> enabled = new LinkedHashSet<>(packManager.getEnabledIds());
+            List<String> spawnLockIds = findPackIds(packManager, "zz_wtismp-kanto-gen1");
+            if (spawnLockIds.isEmpty()) {
+                player.sendMessage(Text.literal("§c[WTI] Datapack principal de bloqueio não encontrado; liga não alterada."), false);
+                return;
+            }
+            enabled.addAll(spawnLockIds);
             List<String> activeStageIds = configureStagePacks(packManager, enabled, week);
             if (activeStageIds == null) {
                 player.sendMessage(Text.literal("§c[WTI] Faltam overlays de uma ou mais etapas anteriores; liga não alterada."), false);
                 return;
             }
 
-            reloadPacks(server, prioritizeEnabledPacks(enabled, activeStageIds), player, () -> {
+            reloadPacks(server, prioritizeEnabledPacks(enabled, spawnPackPriorityIds(packManager, enabled)), player, () -> {
                 setScore(server, "#week", WEEK_OBJECTIVE, week);
                 setScore(server, "#level_cap", WEEK_OBJECTIVE, cap);
                 broadcastAll(server, "§b[WTI] §aLiga alterada para §e" + leagueName(week) + " §7(Level Cap " + cap + ")");
@@ -287,6 +605,29 @@ public final class WtiSmpHubMod implements ModInitializer {
 
     private static List<String> findGenerationPackIds(ResourcePackManager packManager, int gen) {
         return findPackIds(packManager, "wtismp-gen" + gen + "-spawns");
+    }
+
+    private static List<String> spawnPackPriorityIds(ResourcePackManager packManager, Set<String> enabledIds) {
+        List<String> priorityIds = new ArrayList<>();
+        List<String> gen1OffIds = findPackIds(packManager, "wtismp-gen1-off");
+        boolean gen1Enabled = findGenerationPackIds(packManager, 1).stream().anyMatch(enabledIds::contains);
+        if (!gen1Enabled) {
+            priorityIds.addAll(gen1OffIds.stream().filter(enabledIds::contains).toList());
+        }
+
+        List<String> stageIds = activeStagePackIds(packManager, enabledIds);
+        Collections.reverse(stageIds);
+        priorityIds.addAll(stageIds);
+
+        for (int gen = 1; gen <= 9; gen++) {
+            priorityIds.addAll(findGenerationPackIds(packManager, gen).stream()
+                    .filter(enabledIds::contains)
+                    .toList());
+        }
+        priorityIds.addAll(findPackIds(packManager, "zz_wtismp-kanto-gen1").stream()
+                .filter(enabledIds::contains)
+                .toList());
+        return priorityIds;
     }
 
     private static List<String> findPackIds(ResourcePackManager packManager, String needle) {
@@ -436,6 +777,46 @@ public final class WtiSmpHubMod implements ModInitializer {
         }
     }
 
+    private static void sendStandings(MinecraftServer server, ServerPlayerEntity player) {
+        StandingsData standings = !bridgeOnline || currentStandings.standings().isEmpty()
+                ? buildLocalStandings(server)
+                : currentStandings;
+        ServerPlayNetworking.send(player, new StandingsPayload(standings.toWireJson()));
+    }
+
+    private static void broadcastStandings(MinecraftServer server) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            sendStandings(server, player);
+        }
+    }
+
+    private static StandingsData buildLocalStandings(MinecraftServer server) {
+        int week = getScore(server, "#week", WEEK_OBJECTIVE);
+        if (week < 1 || week > 4) week = 1;
+        int cap = getScore(server, "#level_cap", WEEK_OBJECTIVE);
+        if (cap < 1 || cap > 100) cap = leagueCap(week);
+
+        List<StandingsData.Standing> standings = new ArrayList<>();
+        var objective = server.getScoreboard().getNullableObjective(POINTS_OBJECTIVE);
+        if (objective != null) {
+            for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+                var score = server.getScoreboard().getScore(ScoreHolder.fromName(player.getGameProfile().getName()), objective);
+                standings.add(new StandingsData.Standing(
+                        player.getGameProfile().getName(),
+                        player.getDisplayName().getString(),
+                        player.getUuidAsString(),
+                        score == null ? 0 : score.getScore(),
+                        0,
+                        0,
+                        0,
+                        0
+                ));
+            }
+        }
+
+        return new StandingsData("Placar local · " + leagueName(week), week, cap, standings, List.of());
+    }
+
     private static void broadcastAll(MinecraftServer server, String message) {
         Text text = Text.literal(message);
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
@@ -490,27 +871,42 @@ public final class WtiSmpHubMod implements ModInitializer {
                     try {
                         if (failure != null) {
                             LOGGER.warn("Unable to fetch championship standings from WTI Hub.", failure);
+                            markBridgeUnavailable(server);
                             return;
                         }
                         if (response.statusCode() != 200) {
                             LOGGER.warn("WTI Hub standings request returned HTTP {}.", response.statusCode());
+                            markBridgeUnavailable(server);
                             return;
                         }
                         String body = response.body();
                         if (body.length() > 65_536) {
                             LOGGER.warn("WTI Hub standings response exceeded 64 KiB.");
+                            markBridgeUnavailable(server);
                             return;
                         }
 
                         StandingsData parsed = StandingsData.fromApiJson(body);
                         JsonObject root = JsonParser.parseString(body).getAsJsonObject();
-                        server.execute(() -> applyStandingsAndState(server, parsed, root));
+                        server.execute(() -> {
+                            bridgeOnline = true;
+                            applyStandingsAndState(server, parsed, root);
+                        });
                     } catch (RuntimeException exception) {
                         LOGGER.warn("WTI Hub returned invalid championship standings.", exception);
+                        markBridgeUnavailable(server);
                     } finally {
                         SYNC_IN_FLIGHT.set(false);
                     }
                 });
+    }
+
+    private static void markBridgeUnavailable(MinecraftServer server) {
+        server.execute(() -> {
+            if (server.isStopping()) return;
+            bridgeOnline = false;
+            broadcastStandings(server);
+        });
     }
 
     private static void pushServerStateToSite(MinecraftServer server) {
@@ -550,7 +946,9 @@ public final class WtiSmpHubMod implements ModInitializer {
         if (server.isStopping()) return;
         ensureScoreboardObjectives(server);
 
-        execute(server, "scoreboard players reset * " + POINTS_OBJECTIVE);
+        if (!standings.standings().isEmpty()) {
+            execute(server, "scoreboard players reset * " + POINTS_OBJECTIVE);
+        }
         Map<UUID, Integer> pointsByMinecraftId = new HashMap<>();
         for (StandingsData.Standing standing : standings.standings()) {
             if (standing.minecraftUuid() == null) continue;
@@ -591,12 +989,14 @@ public final class WtiSmpHubMod implements ModInitializer {
         execute(server, "scoreboard players set " + playerName + " " + POINTS_OBJECTIVE + " " + points);
     }
 
-    private static void execute(MinecraftServer server, String command) {
+    private static boolean execute(MinecraftServer server, String command) {
         try {
             server.getCommandManager().getDispatcher().execute(
                     command, server.getCommandSource().withSilent());
+            return true;
         } catch (CommandSyntaxException exception) {
             LOGGER.warn("Minecraft rejected WTI command: {}", command, exception);
+            return false;
         }
     }
 
@@ -678,6 +1078,12 @@ public final class WtiSmpHubMod implements ModInitializer {
             LOGGER.error("standings_url is not a valid URL.", exception);
             return null;
         }
+    }
+
+    private record CaptureAward(String advancementId, String criterion) {
+    }
+
+    private record SpeciesPool(String advancementId, String tagPrefix, Set<String> speciesIds) {
     }
 
     private record BridgeConfig(URI standingsEndpoint, URI stateEndpoint, String token) {

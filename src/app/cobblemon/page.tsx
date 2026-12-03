@@ -427,7 +427,7 @@ export default function CobblemonPage() {
                   height={16}
                   className="h-4 w-4 [image-rendering:pixelated]"
                 />
-                Kanto · {hubData.serverState?.smp_started ? 'SMP AO VIVO' : 'AGUARDANDO INÍCIO'}
+                Copa WTI · {hubData.serverState?.smp_started ? 'SMP AO VIVO' : 'AGUARDANDO INÍCIO'}
               </span>
             </div>
 
@@ -436,10 +436,10 @@ export default function CobblemonPage() {
                 COBBLEMON 1.21.1 // TORNEIO OFICIAL WTI
               </p>
               <h1 className="pixel-heading text-4xl uppercase leading-[0.94] text-white drop-shadow-[0_4px_0_rgba(14,165,233,0.5)] sm:text-6xl">
-                COPA <span className="text-[#4ade80]">COBBLEMON</span>
+                <span className="text-[#4ade80]">COPA WTI</span>
               </h1>
               <p className="max-w-xl text-sm leading-relaxed text-slate-200 sm:text-base">
-                Quatro semanas de liga evolutiva em Kanto. Acompanhe o chaveamento oficial,
+                Quatro semanas de disputa na Copa WTI. Acompanhe o chaveamento oficial,
                 treine no Level Cap da semana e avance até a Master Ball League.
               </p>
             </div>

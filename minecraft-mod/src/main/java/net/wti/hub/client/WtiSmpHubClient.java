@@ -108,9 +108,13 @@ public final class WtiSmpHubClient implements ClientModInitializer {
     }
 
     static void sendHubAction(String action, int targetValue, boolean flag) {
+        sendHubAction(action, targetValue, flag, "");
+    }
+
+    static void sendHubAction(String action, int targetValue, boolean flag, String targetName) {
         var client = net.minecraft.client.MinecraftClient.getInstance();
         if (client.getNetworkHandler() != null) {
-            ClientPlayNetworking.send(new HubActionPayload(action, targetValue, flag));
+            ClientPlayNetworking.send(new HubActionPayload(action, targetValue, flag, targetName));
         }
     }
 

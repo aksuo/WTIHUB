@@ -84,7 +84,7 @@ export default async function HubHomePage() {
           </div>
         </article>
 
-        {/* Mundo 03: Copa Cobblemon (Featured Official Card) */}
+        {/* Mundo 03: Copa WTI (Featured Official Card) */}
         <Link
           href="/cobblemon"
           className="hub-project hub-project--copa group relative flex min-h-[340px] flex-col justify-between overflow-hidden rounded-2xl border-2 border-[#2bb8ff]/40 bg-[#090e1c] p-6 text-white shadow-[0_18px_48px_rgba(0,0,0,0.5)] transition duration-300 hover:-translate-y-1 hover:border-[#2bb8ff] hover:shadow-[0_20px_56px_rgba(43,184,255,0.22)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2bb8ff] md:col-span-2 xl:col-span-6"
@@ -113,7 +113,7 @@ export default async function HubHomePage() {
           <div className="relative z-20 flex items-start justify-between">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#4ade80]/40 bg-[#4ade80]/15 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#4ade80]">
               <span className="h-2 w-2 animate-pulse rounded-full bg-[#4ade80]" />
-              03 / COPA COBBLEMON
+              03 / COPA WTI
             </span>
             <ArrowUpRight className="h-5 w-5 text-[#2bb8ff] transition-transform group-hover:-translate-y-1 group-hover:translate-x-1" />
           </div>
@@ -122,10 +122,10 @@ export default async function HubHomePage() {
           <div className="relative z-20 my-8 max-w-[340px]">
             <Trophy className="mb-3 h-7 w-7 text-[#facc15]" />
             <h2 className="pixel-heading text-3xl uppercase leading-tight text-white drop-shadow-[0_3px_0_rgba(14,165,233,0.45)] sm:text-5xl">
-              COPA COBBLEMON
+              COPA WTI
             </h2>
             <p className="mt-2 text-sm text-slate-300">
-              Liga semanal em Kanto com Level Cap progressivo e Team Builder integrado.
+              Liga semanal da Copa WTI, com Level Cap progressivo e Team Builder integrado.
             </p>
           </div>
 

@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+const SERVER_IP = 'enx-ext-10.enx.host:10139';
+
 interface NavItem {
   label: string;
   href: string;
@@ -34,14 +36,14 @@ export function SiteNav({ user }: { user: SiteNavUser | null }) {
   const navItems: NavItem[] = user
     ? [
         { label: 'WTI Hub', href: '/', icon: Compass },
-        { label: 'Copa Cobblemon', href: '/cobblemon', icon: Trophy },
+        { label: 'Copa WTI', href: '/cobblemon', icon: Trophy },
         { label: 'Perfil', href: '/profile', icon: UserRound },
       ]
     : [{ label: 'Perfil', href: '/profile', icon: UserRound }];
 
   const handleCopyIp = async () => {
     try {
-      await navigator.clipboard.writeText('cobblemon.wti.gg');
+      await navigator.clipboard.writeText(SERVER_IP);
       setCopiedIp(true);
       window.setTimeout(() => setCopiedIp(false), 1800);
     } catch {
@@ -136,7 +138,7 @@ export function SiteNav({ user }: { user: SiteNavUser | null }) {
               <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4ade80]" />
             </span>
             <Server className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-            <span className="font-bold tracking-tight">cobblemon.wti.gg</span>
+            <span className="font-bold tracking-tight">{SERVER_IP}</span>
             {copiedIp ? (
               <Check className="h-3.5 w-3.5 text-[#4ade80]" aria-hidden="true" />
             ) : (
@@ -199,7 +201,7 @@ export function SiteNav({ user }: { user: SiteNavUser | null }) {
             >
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#4ade80]" />
-                cobblemon.wti.gg
+                {SERVER_IP}
               </span>
               <span className="text-[11px] font-bold text-[#2bb8ff]">
                 {copiedIp ? 'COPIADO!' : 'COPIAR IP'}
