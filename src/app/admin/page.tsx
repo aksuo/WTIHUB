@@ -21,6 +21,7 @@ import type {
   BracketProfile,
   BracketStanding,
 } from '@/components/cobblemon/championship-bracket';
+import { TrainerAvatar } from '@/components/layout/trainer-avatar';
 import { cn } from '@/lib/utils';
 import { isSupabaseConfigured, supabaseClient } from '@/infrastructure/supabase/client';
 
@@ -39,6 +40,8 @@ interface AdminHubData {
     title: string;
     level_cap: number;
     status: 'active' | 'locked' | 'finished';
+    timer_started_at: string | null;
+    timer_ends_at: string | null;
   }>;
   profiles: BracketProfile[];
   championship: {
@@ -177,6 +180,20 @@ export default function AdminPage() {
     const p = profileMap.get(id);
     return p?.display_name ?? p?.username ?? 'Treinador';
   };
+  const avatarOf = (id: string) => {
+    const profile = profileMap.get(id);
+    return profile ? (
+      <TrainerAvatar
+        username={profile.username}
+        displayName={profile.display_name}
+        avatarUrl={profile.avatar_url}
+        size={24}
+      />
+    ) : null;
+  };
+  const activeWeek = data?.weeks.find((week) => week.status === 'active');
+  const timerEnd = activeWeek?.timer_ends_at ? new Date(activeWeek.timer_ends_at) : null;
+  const timerExpired = timerEnd !== null && timerEnd.getTime() <= Date.now();
 
   if (!authChecked) {
     return (
@@ -371,8 +388,9 @@ export default function AdminPage() {
                 {data.championship.participants.map((participant) => (
                   <span
                     key={participant.profile_id}
-                    className="rounded-lg border border-white/10 bg-[#0d111d] px-3 py-1.5 font-mono text-xs font-bold text-white"
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#0d111d] px-3 py-1.5 font-mono text-xs font-bold text-white"
                   >
+                    {avatarOf(participant.profile_id)}
                     {nameOf(participant.profile_id)}
                   </span>
                 ))}
@@ -411,9 +429,15 @@ export default function AdminPage() {
                   </div>
 
                   <div className="flex items-center justify-between gap-2 text-sm font-bold text-white">
-                    <span className="truncate">{nameOf(m.player_a_profile_id)}</span>
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      {avatarOf(m.player_a_profile_id)}
+                      <span className="truncate">{nameOf(m.player_a_profile_id)}</span>
+                    </span>
                     <span className="text-xs text-slate-500">vs</span>
-                    <span className="truncate text-right">{nameOf(m.player_b_profile_id)}</span>
+                    <span className="inline-flex min-w-0 items-center gap-2 text-right">
+                      <span className="truncate">{nameOf(m.player_b_profile_id)}</span>
+                      {avatarOf(m.player_b_profile_id)}
+                    </span>
                   </div>
 
                   {m.status !== 'confirmed' && (
@@ -512,6 +536,42 @@ export default function AdminPage() {
           <p className="mt-1 font-mono text-xs text-slate-400">
             Alterna a semana ativa no site e sincroniza o Level Cap com o servidor Minecraft.
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#2bb8ff]/25 bg-[#081224] p-4">
+          <div>
+            <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#7dd3fc]">
+              Timer da semana ativa{activeWeek ? ` · Semana ${activeWeek.week_number}` : ''}
+            </p>
+            <p className="mt-1 font-mono text-xs text-slate-300">
+              {!activeWeek
+                ? 'Defina uma semana ativa antes de iniciar o timer.'
+                : activeWeek.timer_started_at && timerEnd
+                  ? `${timerExpired ? 'Timer encerrado' : 'Encerra em'} ${timerEnd.toLocaleString('pt-BR')}`
+                  : 'Ainda não iniciado · duração de sete dias a partir do clique.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={
+              busyAction === 'week-timer'
+              || !data?.configured
+              || !activeWeek
+              || Boolean(activeWeek.timer_started_at)
+            }
+            onClick={() =>
+              callAdminApi(
+                '/api/admin/weeks',
+                { action: 'start_week_timer' },
+                'week-timer',
+                'Timer de sete dias iniciado!'
+              )
+            }
+            className="inline-flex items-center gap-2 rounded-lg border border-[#4ade80]/40 bg-[#4ade80]/15 px-4 py-2 font-mono text-xs font-bold uppercase text-[#86efac] transition hover:bg-[#4ade80]/25 disabled:opacity-40"
+          >
+            <Play className="h-3.5 w-3.5" />
+            {activeWeek?.timer_started_at ? 'Timer iniciado' : 'Iniciar timer de 7 dias'}
+          </button>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">

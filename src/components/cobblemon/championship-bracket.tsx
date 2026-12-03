@@ -3,12 +3,14 @@
 import React from 'react';
 import { Check, Clock, Crown, Swords } from 'lucide-react';
 import type { PokemonTeamMember } from '@/domain/entities/cobblemon';
+import { TrainerAvatar } from '@/components/layout/trainer-avatar';
 import { cn } from '@/lib/utils';
 
 export interface BracketProfile {
   id: string;
   username: string;
   display_name: string;
+  avatar_url?: string | null;
 }
 
 export interface BracketMatch {
@@ -71,6 +73,8 @@ export function ChampionshipBracket({
     const p = profileMap.get(id);
     return p?.display_name ?? p?.username ?? 'Treinador';
   };
+  const profileOf = (id: string): BracketProfile =>
+    profileMap.get(id) ?? { id, username: '', display_name: nameOf(id) };
   const teamOf = (id: string) =>
     participants.find((participant) => participant.profile_id === id)?.team_snapshot
       ?.map((member) => member.nickname?.trim() || member.species) ?? [];
@@ -126,7 +130,17 @@ export function ChampionshipBracket({
               {standings.map((row, idx) => (
                 <tr key={row.profile_id} className="border-b border-white/5 last:border-b-0">
                   <td className="px-4 py-2.5 font-black text-[#facc15]">{idx + 1}</td>
-                  <td className="px-4 py-2.5 font-bold text-white">{row.display_name}</td>
+                  <td className="px-4 py-2.5 font-bold text-white">
+                    <span className="inline-flex items-center gap-2">
+                      <TrainerAvatar
+                        username={row.username}
+                        displayName={row.display_name}
+                        avatarUrl={profileMap.get(row.profile_id)?.avatar_url}
+                        size={28}
+                      />
+                      {row.display_name}
+                    </span>
+                  </td>
                   <td className="px-3 py-2.5 text-center text-slate-300">{row.played}</td>
                   <td className="px-3 py-2.5 text-center text-[#4ade80]">{row.wins}</td>
                   <td className="px-3 py-2.5 text-center text-slate-400">{row.draws}</td>
@@ -167,6 +181,8 @@ export function ChampionshipBracket({
                 label={`Rodada inicial ${m.match_number}`}
                 playerA={nameOf(m.player_a_profile_id)}
                 playerB={nameOf(m.player_b_profile_id)}
+                profileA={profileOf(m.player_a_profile_id)}
+                profileB={profileOf(m.player_b_profile_id)}
                 winnerId={m.winner_profile_id}
                 playerAId={m.player_a_profile_id}
                 playerBId={m.player_b_profile_id}
@@ -183,6 +199,8 @@ export function ChampionshipBracket({
                 label={`Semifinal ${m.match_number}`}
                 playerA={nameOf(m.player_a_profile_id)}
                 playerB={nameOf(m.player_b_profile_id)}
+                profileA={profileOf(m.player_a_profile_id)}
+                profileB={profileOf(m.player_b_profile_id)}
                 winnerId={m.winner_profile_id}
                 playerAId={m.player_a_profile_id}
                 playerBId={m.player_b_profile_id}
@@ -200,6 +218,8 @@ export function ChampionshipBracket({
                   label="Grande Final"
                   playerA={nameOf(finalMatch.player_a_profile_id)}
                   playerB={nameOf(finalMatch.player_b_profile_id)}
+                  profileA={profileOf(finalMatch.player_a_profile_id)}
+                  profileB={profileOf(finalMatch.player_b_profile_id)}
                   winnerId={finalMatch.winner_profile_id}
                   playerAId={finalMatch.player_a_profile_id}
                   playerBId={finalMatch.player_b_profile_id}
@@ -217,6 +237,8 @@ export function ChampionshipBracket({
                   label="Disputa pelo 3º lugar"
                   playerA={nameOf(thirdPlaceMatch.player_a_profile_id)}
                   playerB={nameOf(thirdPlaceMatch.player_b_profile_id)}
+                  profileA={profileOf(thirdPlaceMatch.player_a_profile_id)}
+                  profileB={profileOf(thirdPlaceMatch.player_b_profile_id)}
                   winnerId={thirdPlaceMatch.winner_profile_id}
                   playerAId={thirdPlaceMatch.player_a_profile_id}
                   playerBId={thirdPlaceMatch.player_b_profile_id}
@@ -257,6 +279,8 @@ function MatchCard({
   label,
   playerA,
   playerB,
+  profileA,
+  profileB,
   playerAId,
   playerBId,
   teamA,
@@ -270,6 +294,8 @@ function MatchCard({
   label: string;
   playerA: string;
   playerB: string;
+  profileA: BracketProfile;
+  profileB: BracketProfile;
   playerAId: string;
   playerBId: string;
   teamA: string[];
@@ -310,20 +336,32 @@ function MatchCard({
       <div className="flex items-center justify-between gap-2">
         <span
           className={cn(
-            'truncate font-bold',
+            'inline-flex min-w-0 items-center gap-2 font-bold',
             aWon ? 'text-[#4ade80]' : bWon ? 'text-slate-500 line-through' : 'text-white'
           )}
         >
-          {playerA}
+          <TrainerAvatar
+            username={profileA.username}
+            displayName={profileA.display_name}
+            avatarUrl={profileA.avatar_url}
+            size={28}
+          />
+          <span className="truncate">{playerA}</span>
         </span>
         <span className="text-[10px] text-slate-500">×</span>
         <span
           className={cn(
-            'truncate text-right font-bold',
+            'inline-flex min-w-0 items-center gap-2 text-right font-bold',
             bWon ? 'text-[#4ade80]' : aWon ? 'text-slate-500 line-through' : 'text-white'
           )}
         >
-          {playerB}
+          <span className="truncate">{playerB}</span>
+          <TrainerAvatar
+            username={profileB.username}
+            displayName={profileB.display_name}
+            avatarUrl={profileB.avatar_url}
+            size={28}
+          />
         </span>
       </div>
       {(teamA.length > 0 || teamB.length > 0) && (

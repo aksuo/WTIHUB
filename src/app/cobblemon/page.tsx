@@ -125,6 +125,8 @@ interface HubApiResponse {
     allowed_things: any[];
     start_date: string | null;
     end_date: string | null;
+    timer_started_at: string | null;
+    timer_ends_at: string | null;
     created_at: string;
     updated_at: string;
   }>;
@@ -253,15 +255,12 @@ export default function CobblemonPage() {
     ? LEAGUES.find((l) => l.weekNumber === activeWeek.weekNumber + 1)
     : null;
 
+  const activeWeekTimerEnd = hubData?.weeks.find((week) => week.status === 'active')?.timer_ends_at;
+
   useEffect(() => {
-    if (!activeWeek) {
-      setCountdownTarget(null);
-    } else if (activeWeek.endDate) {
-      setCountdownTarget(activeWeek.endDate.getTime());
-    } else {
-      setCountdownTarget(null);
-    }
-  }, [activeWeek?.weekNumber, activeWeek?.endDate]);
+    const target = activeWeekTimerEnd ? Date.parse(activeWeekTimerEnd) : Number.NaN;
+    setCountdownTarget(Number.isFinite(target) ? target : null);
+  }, [activeWeek?.weekNumber, activeWeekTimerEnd]);
 
   const profiles = hubData?.profiles ?? [];
   const liveTeamsMap = new Map(
@@ -370,9 +369,9 @@ export default function CobblemonPage() {
         <p className="mt-3 font-mono text-sm text-amber-100/80">
           A Copa não exibirá semanas ou placares de demonstração. Configure as variáveis do Supabase e execute o schema e as migrations.
         </p>
-        <Link href="/admin" className="mt-5 inline-block font-mono text-xs font-bold text-[#facc15] underline">
-          Verificar painel
-        </Link>
+        <p className="mt-5 font-mono text-xs text-amber-100/70">
+          Avise o administrador para verificar a configuração do banco.
+        </p>
       </main>
     );
   }
@@ -384,9 +383,9 @@ export default function CobblemonPage() {
         <p className="mt-3 font-mono text-sm text-slate-400">
           Não há uma semana ativa no banco. Execute o seed inicial ou ative uma semana pelo painel administrativo.
         </p>
-        <Link href="/admin" className="mt-5 inline-block font-mono text-xs font-bold text-[#2bb8ff] underline">
-          Abrir painel administrativo
-        </Link>
+        <p className="mt-5 font-mono text-xs text-slate-400">
+          Peça ao administrador para ativar uma semana.
+        </p>
       </main>
     );
   }
@@ -490,13 +489,6 @@ export default function CobblemonPage() {
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
 
-              <Link
-                href="/admin"
-                className="inline-flex items-center gap-2 rounded-xl border-2 border-white/20 bg-black/50 px-5 py-3 font-pixel text-sm font-bold uppercase tracking-wider text-white transition hover:border-[#2bb8ff]/60 hover:bg-black/75"
-              >
-                <Swords className="h-4 w-4 text-[#2bb8ff]" />
-                <span>Gerenciar Torneio</span>
-              </Link>
             </div>
           </div>
 
@@ -1243,7 +1235,14 @@ function StageClock({ target }: { target: number | null }) {
   if (remaining === null) {
     return (
       <p className="font-mono text-xs font-bold uppercase tracking-wider text-slate-400">
-        Prazo não definido
+        Aguardando início do timer pelo administrador
+      </p>
+    );
+  }
+  if (remaining === 0) {
+    return (
+      <p className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
+        Timer de sete dias encerrado
       </p>
     );
   }

@@ -1,10 +1,14 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import { redirect } from 'next/navigation';
 import { ArrowUpRight, LockKeyhole, Map, Trophy, Cpu } from 'lucide-react';
+import { getCurrentUser } from '@/lib/auth';
 
 const LOCKS = Array.from({ length: 7 }, (_, index) => index);
 
-export default function HubHomePage() {
+export default async function HubHomePage() {
+  if (!await getCurrentUser()) redirect('/login');
+
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <header className="flex flex-col justify-between gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-end">

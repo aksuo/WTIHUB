@@ -63,5 +63,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, activeWeek: weekNumber, levelCap: activeCap });
   }
 
+  if (action === 'start_week_timer') {
+    const { data, error } = await supabase.rpc('start_active_cobblemon_week_timer', {
+      p_admin_id: access.user.id,
+    });
+    if (error) {
+      console.error('Failed to start active Cobblemon week timer:', error);
+      const noActiveWeek = error.message.includes('no_active_week');
+      return NextResponse.json(
+        {
+          error: noActiveWeek ? 'no_active_week' : 'week_timer_start_failed',
+          message: noActiveWeek
+            ? 'Defina uma semana ativa antes de iniciar o timer.'
+            : 'Não foi possível iniciar o timer da semana.',
+        },
+        { status: noActiveWeek ? 409 : 500 }
+      );
+    }
+
+    const timer = data?.[0];
+    if (!timer) {
+      return NextResponse.json({ error: 'week_timer_start_failed' }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, timer, alreadyStarted: timer.already_started });
+  }
+
   return NextResponse.json({ error: 'unknown_action' }, { status: 400 });
 }

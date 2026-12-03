@@ -1,10 +1,16 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/infrastructure/supabase/server-client';
+import { getCurrentUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  }
+
   const supabase = createSupabaseServiceClient();
   if (!supabase) {
     return NextResponse.json(

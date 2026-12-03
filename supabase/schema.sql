@@ -87,6 +87,8 @@ CREATE TABLE IF NOT EXISTS public.cobblemon_weeks (
         CHECK (jsonb_typeof(loot) = 'object'),
     start_date TIMESTAMPTZ,
     end_date TIMESTAMPTZ,
+    timer_started_at TIMESTAMPTZ,
+    timer_ends_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
@@ -155,9 +157,22 @@ CREATE TRIGGER trg_cobblemon_players_updated_at BEFORE UPDATE ON public.cobblemo
 -- Keep the safe public profile synchronized with the private account row.
 CREATE OR REPLACE FUNCTION public.sync_profile_from_user()
 RETURNS TRIGGER AS $$
+DECLARE
+    v_avatar_url TEXT;
 BEGIN
+    v_avatar_url := CASE lower(NEW.username)
+        WHEN 'fritz' THEN '/images/sprites/fritz.png'
+        WHEN 'gabriel' THEN '/images/sprites/gabriel.png'
+        WHEN 'ju' THEN '/images/sprites/ju.png'
+        WHEN 'pedrao' THEN '/images/sprites/pedrao.png'
+        WHEN 'raziel' THEN '/images/sprites/raziel.png'
+        WHEN 'toiso' THEN '/images/sprites/toisao.png'
+        WHEN 'toisao' THEN '/images/sprites/toisao.png'
+        ELSE NULL
+    END;
+
     INSERT INTO public.profiles (id, username, display_name, avatar_url, role)
-    VALUES (NEW.id, NEW.username, NEW.display_name, NULL, NEW.role)
+    VALUES (NEW.id, NEW.username, NEW.display_name, v_avatar_url, NEW.role)
     ON CONFLICT (id) DO UPDATE SET
         username = EXCLUDED.username,
         display_name = EXCLUDED.display_name,
@@ -165,6 +180,60 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION public.start_active_cobblemon_week_timer(p_admin_id UUID)
+RETURNS TABLE (
+    week_number INTEGER,
+    timer_started_at TIMESTAMPTZ,
+    timer_ends_at TIMESTAMPTZ,
+    already_started BOOLEAN
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_week public.cobblemon_weeks%ROWTYPE;
+    v_already_started BOOLEAN;
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.users WHERE id = p_admin_id AND role = 'admin'
+    ) THEN
+        RAISE EXCEPTION 'forbidden';
+    END IF;
+
+    SELECT * INTO v_week
+    FROM public.cobblemon_weeks
+    WHERE status = 'active'
+    ORDER BY week_number
+    LIMIT 1
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'no_active_week';
+    END IF;
+
+    v_already_started := v_week.timer_started_at IS NOT NULL;
+    IF NOT v_already_started THEN
+        UPDATE public.cobblemon_weeks
+        SET timer_started_at = NOW(),
+            timer_ends_at = NOW() + INTERVAL '7 days'
+        WHERE id = v_week.id
+        RETURNING * INTO v_week;
+    ELSIF v_week.timer_ends_at IS NULL THEN
+        UPDATE public.cobblemon_weeks
+        SET timer_ends_at = v_week.timer_started_at + INTERVAL '7 days'
+        WHERE id = v_week.id
+        RETURNING * INTO v_week;
+    END IF;
+
+    RETURN QUERY
+    SELECT v_week.week_number, v_week.timer_started_at, v_week.timer_ends_at, v_already_started;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.start_active_cobblemon_week_timer(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.start_active_cobblemon_week_timer(UUID) TO service_role;
 
 DROP TRIGGER IF EXISTS trg_users_sync_profile ON public.users;
 CREATE TRIGGER trg_users_sync_profile

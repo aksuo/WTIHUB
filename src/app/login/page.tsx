@@ -1,7 +1,6 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { KeyRound } from 'lucide-react';
 
@@ -35,7 +34,7 @@ export default function LoginPage() {
         );
         return;
       }
-      router.replace(result.user?.role === 'admin' ? '/admin' : '/cobblemon');
+      router.replace('/profile');
     } catch {
       setError('Não foi possível conectar ao WTI HUB.');
     } finally {
@@ -101,9 +100,6 @@ export default function LoginPage() {
           {busy ? 'Conectando...' : 'Entrar na Copa'}
         </button>
 
-        <Link href="/cobblemon" className="block text-center font-mono text-xs text-slate-400 hover:text-white">
-          Voltar à Copa Cobblemon
-        </Link>
       </form>
     </main>
   );

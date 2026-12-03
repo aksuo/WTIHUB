@@ -139,6 +139,8 @@ export interface Database {
           loot: Json;
           start_date: string | null;
           end_date: string | null;
+          timer_started_at: string | null;
+          timer_ends_at: string | null;
           created_at: string;
           updated_at: string;
         },
@@ -154,6 +156,8 @@ export interface Database {
           loot?: Json;
           start_date?: string | null;
           end_date?: string | null;
+          timer_started_at?: string | null;
+          timer_ends_at?: string | null;
           created_at?: string;
           updated_at?: string;
         },
@@ -168,6 +172,8 @@ export interface Database {
           loot?: Json;
           start_date?: string | null;
           end_date?: string | null;
+          timer_started_at?: string | null;
+          timer_ends_at?: string | null;
           updated_at?: string;
         }
       >;
@@ -453,6 +459,17 @@ export interface Database {
           p_admin_id: string;
         };
         Returns: number;
+      };
+      start_active_cobblemon_week_timer: {
+        Args: {
+          p_admin_id: string;
+        };
+        Returns: Array<{
+          week_number: number;
+          timer_started_at: string;
+          timer_ends_at: string;
+          already_started: boolean;
+        }>;
       };
       record_championship_result: {
         Args: {

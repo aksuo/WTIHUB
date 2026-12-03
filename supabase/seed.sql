@@ -46,10 +46,12 @@ VALUES
     ('gabriel', 'Gabriel', 'user'),
     ('toiso', 'Toiso', 'user'),
     ('ju', 'Ju', 'user'),
-    ('fritz', 'Fritz', 'user'),
+    ('fritz', 'Fritz', 'admin'),
     ('pedrao', 'Pedrão', 'user')
 ON CONFLICT (username) DO UPDATE
 SET display_name = EXCLUDED.display_name;
+
+UPDATE public.users SET role = 'admin' WHERE lower(username) = 'fritz';
 
 -- 3. Semanas do Cobblemon
 INSERT INTO public.cobblemon_weeks (week_number, title, level_cap, status, art_url, rules, allowed_things, loot, start_date, end_date)

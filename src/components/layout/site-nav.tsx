@@ -6,13 +6,12 @@ import { usePathname } from 'next/navigation';
 import {
   Compass,
   Trophy,
-  Settings,
   Menu,
   X,
   Copy,
   Check,
   Server,
-  LogIn,
+  UserRound,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -22,33 +21,23 @@ interface NavItem {
   icon: typeof Compass;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  {
-    label: 'WTI Hub',
-    href: '/',
-    icon: Compass,
-  },
-  {
-    label: 'Copa Cobblemon',
-    href: '/cobblemon',
-    icon: Trophy,
-  },
-  {
-    label: 'Admin',
-    href: '/admin',
-    icon: Settings,
-  },
-  {
-    label: 'Entrar',
-    href: '/login',
-    icon: LogIn,
-  },
-];
+interface SiteNavUser {
+  username: string;
+  display_name: string;
+  role: 'user' | 'admin';
+}
 
-export function SiteNav() {
+export function SiteNav({ user }: { user: SiteNavUser | null }) {
   const pathname = usePathname();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [copiedIp, setCopiedIp] = useState(false);
+  const navItems: NavItem[] = user
+    ? [
+        { label: 'WTI Hub', href: '/', icon: Compass },
+        { label: 'Copa Cobblemon', href: '/cobblemon', icon: Trophy },
+        { label: 'Perfil', href: '/profile', icon: UserRound },
+      ]
+    : [{ label: 'Perfil', href: '/profile', icon: UserRound }];
 
   const handleCopyIp = async () => {
     try {
@@ -74,7 +63,7 @@ export function SiteNav() {
       <div className="mx-auto flex h-16 w-full max-w-[1380px] items-center justify-between gap-4 px-4 sm:px-8">
         {/* Official Game Hub Brand */}
         <Link
-          href="/"
+          href={user ? '/' : '/profile'}
           className="group flex items-center gap-3"
           onClick={() => setIsMobileOpen(false)}
         >
@@ -98,11 +87,12 @@ export function SiteNav() {
 
         {/* Desktop Navigation */}
         <nav className="hidden items-center gap-1 md:flex" aria-label="Navegação principal">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const isActive =
               item.href === '/'
                 ? pathname === item.href
-                : pathname.startsWith(item.href);
+                : pathname.startsWith(item.href)
+                  || (item.href === '/profile' && pathname.startsWith('/login'));
             const Icon = item.icon;
 
             return (
@@ -135,7 +125,7 @@ export function SiteNav() {
 
         {/* Server IP Pill + Mobile Toggle */}
         <div className="flex items-center gap-2.5">
-          <button
+          {user && <button
             type="button"
             onClick={handleCopyIp}
             title="Copiar IP do servidor"
@@ -152,7 +142,7 @@ export function SiteNav() {
             ) : (
               <Copy className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
             )}
-          </button>
+          </button>}
 
           <button
             type="button"
@@ -173,11 +163,12 @@ export function SiteNav() {
           aria-label="Navegação principal mobile"
         >
           <div className="flex flex-col gap-1.5">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const isActive =
                 item.href === '/'
                   ? pathname === item.href
-                  : pathname.startsWith(item.href);
+                  : pathname.startsWith(item.href)
+                    || (item.href === '/profile' && pathname.startsWith('/login'));
               const Icon = item.icon;
 
               return (
@@ -201,7 +192,7 @@ export function SiteNav() {
               );
             })}
 
-            <button
+            {user && <button
               type="button"
               onClick={handleCopyIp}
               className="mt-1 flex items-center justify-between rounded-lg border border-white/10 bg-[#070911] px-3.5 py-2.5 font-mono text-xs text-slate-300"
@@ -213,7 +204,7 @@ export function SiteNav() {
               <span className="text-[11px] font-bold text-[#2bb8ff]">
                 {copiedIp ? 'COPIADO!' : 'COPIAR IP'}
               </span>
-            </button>
+            </button>}
           </div>
         </nav>
       )}
