@@ -65,6 +65,15 @@ const WEEK_BALLS: Record<number, string> = {
   4: '/images/balls/master-ball.png',
 };
 
+function toLocalDateTimeValue(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+}
+
 export default function AdminPage() {
   const router = useRouter();
   const [data, setData] = useState<AdminHubData | null>(null);
@@ -75,6 +84,7 @@ export default function AdminPage() {
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [selectedWeekToStart, setSelectedWeekToStart] = useState<number>(1);
   const [selectedSeason, setSelectedSeason] = useState<number>(1);
+  const [timerEndInput, setTimerEndInput] = useState('');
   const [resultMethods, setResultMethods] = useState<Record<string, 'battle' | 'forfeit' | 'admin_decision'>>({});
 
   useEffect(() => {
@@ -194,6 +204,25 @@ export default function AdminPage() {
   const activeWeek = data?.weeks.find((week) => week.status === 'active');
   const timerEnd = activeWeek?.timer_ends_at ? new Date(activeWeek.timer_ends_at) : null;
   const timerExpired = timerEnd !== null && timerEnd.getTime() <= Date.now();
+
+  useEffect(() => {
+    setTimerEndInput(toLocalDateTimeValue(activeWeek?.timer_ends_at ?? null));
+  }, [activeWeek?.id, activeWeek?.timer_ends_at]);
+
+  const saveTimerEnd = () => {
+    const endAt = new Date(timerEndInput);
+    if (!timerEndInput || !Number.isFinite(endAt.getTime())) {
+      showNotice('err', 'Informe uma data e hora final válidas.');
+      return;
+    }
+
+    return callAdminApi(
+      '/api/admin/weeks',
+      { action: 'set_week_timer_end', endAt: endAt.toISOString() },
+      'week-timer-end',
+      'Data final do campeonato atualizada!'
+    );
+  };
 
   if (!authChecked) {
     return (
@@ -538,40 +567,65 @@ export default function AdminPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#2bb8ff]/25 bg-[#081224] p-4">
+        <div className="flex flex-col gap-4 rounded-xl border border-[#2bb8ff]/25 bg-[#081224] p-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#7dd3fc]">
-              Timer da semana ativa{activeWeek ? ` · Semana ${activeWeek.week_number}` : ''}
+              Prazo final do campeonato{activeWeek ? ` · Semana ${activeWeek.week_number}` : ''}
             </p>
             <p className="mt-1 font-mono text-xs text-slate-300">
               {!activeWeek
-                ? 'Defina uma semana ativa antes de iniciar o timer.'
+                ? 'Defina uma semana ativa para configurar o prazo.'
                 : activeWeek.timer_started_at && timerEnd
-                  ? `${timerExpired ? 'Timer encerrado' : 'Encerra em'} ${timerEnd.toLocaleString('pt-BR')}`
-                  : 'Ainda não iniciado · duração de sete dias a partir do clique.'}
+                  ? `${timerExpired ? 'Prazo encerrado' : 'Encerra em'} ${timerEnd.toLocaleString('pt-BR')}`
+                  : 'Sem data definida · ao iniciar, o prazo padrão será de sete dias.'}
             </p>
           </div>
-          <button
-            type="button"
-            disabled={
-              busyAction === 'week-timer'
-              || !data?.configured
-              || !activeWeek
-              || Boolean(activeWeek.timer_started_at)
-            }
-            onClick={() =>
-              callAdminApi(
-                '/api/admin/weeks',
-                { action: 'start_week_timer' },
-                'week-timer',
-                'Timer de sete dias iniciado!'
-              )
-            }
-            className="inline-flex items-center gap-2 rounded-lg border border-[#4ade80]/40 bg-[#4ade80]/15 px-4 py-2 font-mono text-xs font-bold uppercase text-[#86efac] transition hover:bg-[#4ade80]/25 disabled:opacity-40"
-          >
-            <Play className="h-3.5 w-3.5" />
-            {activeWeek?.timer_started_at ? 'Timer iniciado' : 'Iniciar timer de 7 dias'}
-          </button>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="grid gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Data e hora final (local)
+              <input
+                type="datetime-local"
+                value={timerEndInput}
+                onChange={(event) => setTimerEndInput(event.target.value)}
+                disabled={!activeWeek || !data?.configured}
+                className="rounded-lg border border-white/15 bg-[#070911] px-3 py-2 text-xs text-white disabled:opacity-40"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={
+                busyAction === 'week-timer-end'
+                || !data?.configured
+                || !activeWeek
+                || !timerEndInput
+              }
+              onClick={saveTimerEnd}
+              className="inline-flex items-center gap-2 rounded-lg border border-[#2bb8ff]/40 bg-[#2bb8ff]/15 px-4 py-2 font-mono text-xs font-bold uppercase text-[#7dd3fc] transition hover:bg-[#2bb8ff]/25 disabled:opacity-40"
+            >
+              Salvar data final
+            </button>
+            <button
+              type="button"
+              disabled={
+                busyAction === 'week-timer'
+                || !data?.configured
+                || !activeWeek
+                || Boolean(activeWeek.timer_started_at)
+              }
+              onClick={() =>
+                callAdminApi(
+                  '/api/admin/weeks',
+                  { action: 'start_week_timer' },
+                  'week-timer',
+                  'Timer de sete dias iniciado!'
+                )
+              }
+              className="inline-flex items-center gap-2 rounded-lg border border-[#4ade80]/40 bg-[#4ade80]/15 px-4 py-2 font-mono text-xs font-bold uppercase text-[#86efac] transition hover:bg-[#4ade80]/25 disabled:opacity-40"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {activeWeek?.timer_started_at ? 'Timer iniciado' : 'Iniciar timer de 7 dias'}
+            </button>
+          </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">

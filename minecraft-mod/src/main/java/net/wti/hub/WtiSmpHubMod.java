@@ -1,16 +1,19 @@
 package net.wti.hub;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.server.command.CommandManager;
 import net.minecraft.resource.ResourcePackManager;
 import net.minecraft.resource.ResourcePackProfile;
 import net.minecraft.scoreboard.ScoreHolder;
@@ -60,6 +63,15 @@ public final class WtiSmpHubMod implements ModInitializer {
     private static final long SYNC_INTERVAL_TICKS = 400; // ~20 seconds
     private static final long HUB_STATE_REQUEST_INTERVAL_MS = 500;
     private static final AtomicBoolean PACK_RELOAD_IN_FLIGHT = new AtomicBoolean();
+    private static final Set<UUID> PARTY_SYNC_IN_FLIGHT = ConcurrentHashMap.newKeySet();
+    private static final String DEFAULT_STANDINGS_URL =
+            "https://wtihub.vercel.app/api/minecraft/standings";
+    private static final String DEFAULT_STATE_URL =
+            "https://wtihub.vercel.app/api/minecraft/state";
+    private static final String DEFAULT_PARTY_URL =
+            "https://wtihub.vercel.app/api/minecraft/party";
+    private static final String DEFAULT_TEAM_SYNC_PLAYERS =
+            "llisovyk,Rodney_Cavaleiro,GusDeli,knmisfit,heckangelbw";
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .build();
@@ -117,6 +129,17 @@ public final class WtiSmpHubMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(RequestHubStatePayload.ID, RequestHubStatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HubStatePayload.ID, HubStatePayload.CODEC);
         PayloadTypeRegistry.playC2S().register(HubActionPayload.ID, HubActionPayload.CODEC);
+
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(CommandManager.literal("wti")
+                        .then(CommandManager.literal("sync-team").executes(context -> {
+                            var source = context.getSource();
+                            if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
+                                source.sendError(Text.literal("[WTI] Este comando só pode ser usado por um jogador."));
+                                return 0;
+                            }
+                            return requestPartySync(source.getServer(), player);
+                        }))));
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             ticksUntilSync = 0;
@@ -942,6 +965,97 @@ public final class WtiSmpHubMod implements ModInitializer {
                 });
     }
 
+    private static int requestPartySync(MinecraftServer server, ServerPlayerEntity player) {
+        BridgeConfig config = bridgeConfig;
+        if (config == null || config.partyEndpoint() == null) {
+            player.sendMessage(Text.literal("§c[WTI] Sincronização do time não está configurada no servidor."), false);
+            return 0;
+        }
+
+        String playerName = player.getGameProfile().getName().toLowerCase(Locale.ROOT);
+        if (!config.teamSyncPlayers().contains(playerName)) {
+            player.sendMessage(Text.literal("§c[WTI] Você não tem permissão para sincronizar o time."), false);
+            return 0;
+        }
+        if (cobblemonStorage == null || playerPartyGetter == null) {
+            player.sendMessage(Text.literal("§c[WTI] Não foi possível acessar o time do Cobblemon."), false);
+            return 0;
+        }
+
+        UUID playerId = player.getUuid();
+        if (!PARTY_SYNC_IN_FLIGHT.add(playerId)) {
+            player.sendMessage(Text.literal("§e[WTI] Sua equipe já está sendo sincronizada."), false);
+            return 0;
+        }
+
+        JsonArray team = new JsonArray();
+        try {
+            Object partyStore = playerPartyGetter.invoke(cobblemonStorage, player);
+            if (!(partyStore instanceof Iterable<?> party)) {
+                throw new IllegalStateException("Cobblemon party store is not iterable.");
+            }
+            for (Object pokemon : party) {
+                if (pokemon == null) continue;
+                Object species = pokemon.getClass().getMethod("getSpecies").invoke(pokemon);
+                Object rawLevel = pokemon.getClass().getMethod("getLevel").invoke(pokemon);
+                if (!(rawLevel instanceof Number level)) {
+                    throw new IllegalStateException("Cobblemon Pokémon level is not numeric.");
+                }
+
+                JsonObject member = new JsonObject();
+                member.addProperty("species", eventSpeciesId(species));
+                member.addProperty("level", level.intValue());
+                member.add("moves", new JsonArray());
+                team.add(member);
+            }
+        } catch (ReflectiveOperationException | IllegalStateException exception) {
+            PARTY_SYNC_IN_FLIGHT.remove(playerId);
+            LOGGER.error("Unable to read Cobblemon party for {}.", playerName, exception);
+            player.sendMessage(Text.literal("§c[WTI] Não foi possível ler seu time do Cobblemon."), false);
+            return 0;
+        }
+
+        JsonObject payload = new JsonObject();
+        payload.addProperty("minecraftUuid", playerId.toString());
+        payload.add("team", team);
+
+        HttpRequest request = HttpRequest.newBuilder(config.partyEndpoint())
+                .timeout(Duration.ofSeconds(12))
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + config.token())
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
+                .build();
+
+        player.sendMessage(Text.literal("§e[WTI] Enviando seu time para o site..."), false);
+        HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.discarding())
+                .whenComplete((response, failure) -> {
+                    PARTY_SYNC_IN_FLIGHT.remove(playerId);
+                    if (server.isStopping()) return;
+                    server.execute(() -> {
+                        ServerPlayerEntity onlinePlayer = server.getPlayerManager().getPlayer(playerId);
+                        if (onlinePlayer == null) return;
+                        if (failure != null) {
+                            LOGGER.warn("Unable to sync Cobblemon party for {}.", playerName, failure);
+                            onlinePlayer.sendMessage(Text.literal("§c[WTI] Falha de conexão ao enviar o time."), false);
+                        } else if (response.statusCode() == 200) {
+                            onlinePlayer.sendMessage(Text.literal("§a[WTI] Time enviado ao site com sucesso."), false);
+                        } else if (response.statusCode() == 404) {
+                            onlinePlayer.sendMessage(Text.literal(
+                                    "§c[WTI] Perfil ainda não vinculado. Envie este UUID ao administrador: "
+                                            + playerId), false);
+                        } else {
+                            LOGGER.warn("WTI Hub party sync returned HTTP {} for {}.",
+                                    response.statusCode(), playerName);
+                            onlinePlayer.sendMessage(Text.literal(
+                                    "§c[WTI] O site recusou a sincronização (HTTP "
+                                            + response.statusCode() + ")."), false);
+                        }
+                    });
+                });
+        return 1;
+    }
+
     private static void applyStandingsAndState(MinecraftServer server, StandingsData standings, JsonObject root) {
         if (server.isStopping()) return;
         ensureScoreboardObjectives(server);
@@ -1022,7 +1136,10 @@ public final class WtiSmpHubMod implements ModInitializer {
         Path configPath = FabricLoader.getInstance().getConfigDir().resolve("wti-smp-hub.properties");
         if (!Files.exists(configPath)) {
             Properties template = new Properties();
-            template.setProperty("standings_url", "http://localhost:3000/api/minecraft/standings");
+            template.setProperty("standings_url", DEFAULT_STANDINGS_URL);
+            template.setProperty("state_url", DEFAULT_STATE_URL);
+            template.setProperty("party_url", DEFAULT_PARTY_URL);
+            template.setProperty("team_sync_players", DEFAULT_TEAM_SYNC_PLAYERS);
             template.setProperty("sync_token", "");
             try {
                 Files.createDirectories(configPath.getParent());
@@ -1045,9 +1162,19 @@ public final class WtiSmpHubMod implements ModInitializer {
             return null;
         }
 
-        String endpointValue = properties.getProperty("standings_url", "").trim();
+        String endpointValue = properties.getProperty("standings_url", DEFAULT_STANDINGS_URL).trim();
         String stateValue = properties.getProperty("state_url", "").trim();
+        String partyValue = properties.getProperty("party_url", DEFAULT_PARTY_URL).trim();
         String token = properties.getProperty("sync_token", "").trim();
+        if (endpointValue.isEmpty() || endpointValue.equals("http://localhost:3000/api/minecraft/standings")) {
+            endpointValue = DEFAULT_STANDINGS_URL;
+        }
+        if (stateValue.equals("http://localhost:3000/api/minecraft/state")) {
+            stateValue = DEFAULT_STATE_URL;
+        }
+        if (partyValue.isEmpty() || partyValue.equals("http://localhost:3000/api/minecraft/party")) {
+            partyValue = DEFAULT_PARTY_URL;
+        }
         if (endpointValue.isEmpty() || token.isEmpty()) {
             LOGGER.warn("Configure standings_url and sync_token in {}.", configPath);
             return null;
@@ -1073,11 +1200,42 @@ public final class WtiSmpHubMod implements ModInitializer {
                 stateValue = endpointValue.substring(0, endpointValue.length() - "/standings".length()) + "/state";
             }
             URI stateUri = stateValue.isEmpty() ? null : URI.create(stateValue);
-            return new BridgeConfig(endpoint, stateUri, token);
+            if (partyValue.isEmpty() && endpointValue.endsWith("/standings")) {
+                partyValue = endpointValue.substring(0, endpointValue.length() - "/standings".length()) + "/party";
+            }
+            URI partyUri = null;
+            if (!partyValue.isEmpty()) {
+                try {
+                    URI candidate = URI.create(partyValue);
+                    String partyScheme = candidate.getScheme();
+                    String partyHost = candidate.getHost();
+                    boolean partyIsLocalHttp = "http".equalsIgnoreCase(partyScheme)
+                            && ("localhost".equalsIgnoreCase(partyHost) || "127.0.0.1".equals(partyHost));
+                    if (partyHost == null || (!"https".equalsIgnoreCase(partyScheme) && !partyIsLocalHttp)) {
+                        LOGGER.error("party_url must use https:// (or http://localhost for local dev).");
+                    } else {
+                        partyUri = candidate;
+                    }
+                } catch (IllegalArgumentException exception) {
+                    LOGGER.error("party_url is not a valid URL.", exception);
+                }
+            }
+            Set<String> teamSyncPlayers = parseTeamSyncPlayers(
+                    properties.getProperty("team_sync_players", DEFAULT_TEAM_SYNC_PLAYERS));
+            return new BridgeConfig(endpoint, stateUri, partyUri, token, teamSyncPlayers);
         } catch (IllegalArgumentException exception) {
             LOGGER.error("standings_url is not a valid URL.", exception);
             return null;
         }
+    }
+
+    private static Set<String> parseTeamSyncPlayers(String configuredPlayers) {
+        Set<String> names = new LinkedHashSet<>();
+        for (String value : configuredPlayers.split(",")) {
+            String name = value.trim().toLowerCase(Locale.ROOT);
+            if (!name.isEmpty()) names.add(name);
+        }
+        return Collections.unmodifiableSet(names);
     }
 
     private record CaptureAward(String advancementId, String criterion) {
@@ -1086,6 +1244,12 @@ public final class WtiSmpHubMod implements ModInitializer {
     private record SpeciesPool(String advancementId, String tagPrefix, Set<String> speciesIds) {
     }
 
-    private record BridgeConfig(URI standingsEndpoint, URI stateEndpoint, String token) {
+    private record BridgeConfig(
+            URI standingsEndpoint,
+            URI stateEndpoint,
+            URI partyEndpoint,
+            String token,
+            Set<String> teamSyncPlayers
+    ) {
     }
 }

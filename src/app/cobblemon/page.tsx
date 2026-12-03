@@ -471,7 +471,7 @@ export default function CobblemonPage() {
               <div className="rounded-xl border-2 border-white/15 bg-[#091224]/90 p-3.5 shadow-lg">
                 <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#4ade80]">
                   <Clock3 className="h-3.5 w-3.5" />
-                  TEMPO DA SEMANA 0{activeWeek.weekNumber}
+                  CONTAGEM REGRESSIVA · ETAPA 0{activeWeek.weekNumber}
                 </span>
                 <div className="mt-1.5">
                   <StageClock target={countdownTarget} />
@@ -1242,7 +1242,7 @@ function StageClock({ target }: { target: number | null }) {
   if (remaining === 0) {
     return (
       <p className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
-        Timer de sete dias encerrado
+        Prazo do campeonato encerrado
       </p>
     );
   }

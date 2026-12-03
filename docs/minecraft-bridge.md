@@ -30,11 +30,25 @@ Configure the same `MINECRAFT_SYNC_TOKEN` only on the dedicated Minecraft server
 and in the Next.js server environment. Do not include it in client-side mod
 configuration or distribute it in a client modpack.
 
+The WTI Hub mod defaults to the production API at
+`https://wtihub.vercel.app/api/minecraft/`. Its `standings_url`, `state_url`,
+and `party_url` may be overridden in the server-only
+`config/wti-smp-hub.properties`.
+
+The server-side WTI Hub mod registers `/wti sync-team`. It reads the caller's
+current Cobblemon party and submits it using the server-only sync token. By
+default, this command is allowed for `llisovyk`, `Rodney_Cavaleiro`, `GusDeli`,
+`knmisfit`, and `heckangelbw`; configure `team_sync_players` in
+`config/wti-smp-hub.properties` to change this list. Player names are
+case-insensitive. `pedrao` is not included until their Minecraft username is
+known.
+
 ## Link a Minecraft account
 
-Account linking is intentionally manual. In the Supabase SQL editor, replace
-the placeholders with the profile UUID from `public.profiles.id` and the
-player's UUID as shown by the server, then run:
+Account linking is intentionally manual. The first sync attempt for an
+unlinked player shows their Minecraft UUID in chat. In the Supabase SQL editor,
+replace the placeholders with the profile UUID from `public.profiles.id` and
+that Minecraft UUID, then run:
 
 ```sql
 INSERT INTO public.minecraft_accounts (minecraft_uuid, profile_id)

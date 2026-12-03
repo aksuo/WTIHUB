@@ -88,5 +88,57 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, timer, alreadyStarted: timer.already_started });
   }
 
+  if (action === 'set_week_timer_end') {
+    const endAtValue = body.endAt;
+    if (typeof endAtValue !== 'string' || !endAtValue.endsWith('Z')) {
+      return NextResponse.json({ error: 'invalid_end_date' }, { status: 400 });
+    }
+    const endAt = new Date(endAtValue);
+    if (!Number.isFinite(endAt.getTime())) {
+      return NextResponse.json({ error: 'invalid_end_date' }, { status: 400 });
+    }
+
+    const { data: activeWeeks, error: activeWeekError } = await supabase
+      .from('cobblemon_weeks')
+      .select('id, week_number, timer_started_at')
+      .eq('status', 'active')
+      .order('week_number', { ascending: true })
+      .limit(2);
+    if (activeWeekError) {
+      console.error('Failed to find active week for timer update:', activeWeekError);
+      return NextResponse.json({ error: 'week_timer_update_failed' }, { status: 500 });
+    }
+    if (!activeWeeks || activeWeeks.length !== 1) {
+      return NextResponse.json(
+        {
+          error: 'active_week_unavailable',
+          message: activeWeeks?.length
+            ? 'Há mais de uma semana ativa; corrija o estado antes de editar o prazo.'
+            : 'Defina uma semana ativa antes de editar o prazo.',
+        },
+        { status: 409 }
+      );
+    }
+
+    const activeWeek = activeWeeks[0];
+    const now = new Date().toISOString();
+    const { data: updatedWeek, error: updateError } = await supabase
+      .from('cobblemon_weeks')
+      .update({
+        timer_started_at: activeWeek.timer_started_at ?? now,
+        timer_ends_at: endAt.toISOString(),
+        updated_at: now,
+      })
+      .eq('id', activeWeek.id)
+      .select('week_number, timer_started_at, timer_ends_at')
+      .single();
+    if (updateError) {
+      console.error('Failed to update active week timer end:', updateError);
+      return NextResponse.json({ error: 'week_timer_update_failed' }, { status: 500 });
+    }
+
+    return NextResponse.json({ ok: true, timer: updatedWeek });
+  }
+
   return NextResponse.json({ error: 'unknown_action' }, { status: 400 });
 }

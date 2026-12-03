@@ -36,8 +36,14 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://wtihub.vercel.app'),
   title: 'WTI HUB · Copa WTI',
   description: 'Hub oficial dos servidores WTI e da Copa WTI.',
+  icons: {
+    icon: '/logo.png',
+    shortcut: '/logo.png',
+    apple: '/logo.png',
+  },
 };
 
 export default async function RootLayout({
