@@ -12,6 +12,53 @@ import {
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
+type MinecraftProfileMapResult =
+  | { ok: true; mappings: Map<string, string> }
+  | { ok: false; error: 'minecraft_profile_map_not_configured' | 'minecraft_profile_map_invalid' };
+
+function readMinecraftProfileMappings(): MinecraftProfileMapResult {
+  const rawMappings = process.env.MINECRAFT_PROFILE_LINKS;
+  if (!rawMappings) {
+    return { ok: false, error: 'minecraft_profile_map_not_configured' };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawMappings) as unknown;
+  } catch {
+    return { ok: false, error: 'minecraft_profile_map_invalid' };
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { ok: false, error: 'minecraft_profile_map_invalid' };
+  }
+
+  const mappings = new Map<string, string>();
+  const mappedProfiles = new Set<string>();
+  for (const [minecraftUsername, profileUsername] of Object.entries(parsed)) {
+    if (
+      !/^[a-z0-9_]{1,16}$/i.test(minecraftUsername)
+      || typeof profileUsername !== 'string'
+      || !/^[a-z0-9_]{1,32}$/i.test(profileUsername)
+    ) {
+      return { ok: false, error: 'minecraft_profile_map_invalid' };
+    }
+
+    const normalizedMinecraftUsername = minecraftUsername.toLowerCase();
+    const normalizedProfileUsername = profileUsername.toLowerCase();
+    if (mappings.has(normalizedMinecraftUsername) || mappedProfiles.has(normalizedProfileUsername)) {
+      return { ok: false, error: 'minecraft_profile_map_invalid' };
+    }
+
+    mappings.set(normalizedMinecraftUsername, normalizedProfileUsername);
+    mappedProfiles.add(normalizedProfileUsername);
+  }
+
+  return mappings.size > 0
+    ? { ok: true, mappings }
+    : { ok: false, error: 'minecraft_profile_map_invalid' };
+}
+
 export async function GET() {
   const supabase = createSupabasePublicServerClient();
   if (!supabase) {
@@ -80,33 +127,115 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'supabase_not_configured' }, { status: 503 });
   }
 
-  const { data: account, error: accountError } = await supabase
-    .from('minecraft_accounts')
-    .select('profile_id')
-    .eq('minecraft_uuid', party.minecraftUuid)
+  const profileMappings = readMinecraftProfileMappings();
+  if (!profileMappings.ok) {
+    console.error('Minecraft profile mapping is unavailable or invalid:', profileMappings.error);
+    return NextResponse.json({ error: profileMappings.error }, { status: 503 });
+  }
+
+  const profileUsername = profileMappings.mappings.get(party.minecraftUsername);
+  if (!profileUsername) {
+    return NextResponse.json({ error: 'minecraft_player_not_allowed' }, { status: 403 });
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('username', profileUsername)
     .maybeSingle();
 
-  if (accountError) {
-    console.error('Failed to resolve Minecraft account link:', accountError);
-    return NextResponse.json({ error: 'account_lookup_failed' }, { status: 502 });
+  if (profileError) {
+    console.error('Failed to resolve WTI profile for Minecraft player:', profileError);
+    return NextResponse.json({ error: 'profile_lookup_failed' }, { status: 502 });
   }
-  if (!account) {
-    return NextResponse.json({ error: 'minecraft_account_not_linked' }, { status: 404 });
+  if (!profile) {
+    return NextResponse.json({ error: 'wti_profile_not_found' }, { status: 404 });
   }
 
-  const { data: updatedTeam, error: updateError } = await supabase
+  const [uuidLinkResult, profileLinkResult] = await Promise.all([
+    supabase
+      .from('minecraft_accounts')
+      .select('profile_id')
+      .eq('minecraft_uuid', party.minecraftUuid)
+      .maybeSingle(),
+    supabase
+      .from('minecraft_accounts')
+      .select('minecraft_uuid')
+      .eq('profile_id', profile.id)
+      .maybeSingle(),
+  ]);
+
+  if (uuidLinkResult.error || profileLinkResult.error) {
+    console.error(
+      'Failed to check Minecraft account link:',
+      uuidLinkResult.error ?? profileLinkResult.error
+    );
+    return NextResponse.json({ error: 'account_lookup_failed' }, { status: 502 });
+  }
+
+  const uuidLink = uuidLinkResult.data;
+  const profileLink = profileLinkResult.data;
+  if (
+    (uuidLink && uuidLink.profile_id !== profile.id)
+    || (profileLink && profileLink.minecraft_uuid !== party.minecraftUuid)
+  ) {
+    return NextResponse.json({ error: 'minecraft_account_link_conflict' }, { status: 409 });
+  }
+
+  if (!uuidLink && !profileLink) {
+    const { error: linkError } = await supabase
+      .from('minecraft_accounts')
+      .insert({ minecraft_uuid: party.minecraftUuid, profile_id: profile.id });
+
+    if (linkError) {
+      if (linkError.code !== '23505') {
+        console.error('Failed to create Minecraft account link:', linkError);
+        return NextResponse.json({ error: 'account_link_failed' }, { status: 502 });
+      }
+
+      const [retryUuidLink, retryProfileLink] = await Promise.all([
+        supabase
+          .from('minecraft_accounts')
+          .select('profile_id')
+          .eq('minecraft_uuid', party.minecraftUuid)
+          .maybeSingle(),
+        supabase
+          .from('minecraft_accounts')
+          .select('minecraft_uuid')
+          .eq('profile_id', profile.id)
+          .maybeSingle(),
+      ]);
+
+      if (retryUuidLink.error || retryProfileLink.error) {
+        console.error(
+          'Failed to verify concurrent Minecraft account link:',
+          retryUuidLink.error ?? retryProfileLink.error
+        );
+        return NextResponse.json({ error: 'account_lookup_failed' }, { status: 502 });
+      }
+
+      if (
+        retryUuidLink.data?.profile_id !== profile.id
+        || retryProfileLink.data?.minecraft_uuid !== party.minecraftUuid
+      ) {
+        return NextResponse.json({ error: 'minecraft_account_link_conflict' }, { status: 409 });
+      }
+    }
+  }
+
+  const { data: syncedTeam, error: syncError } = await supabase
     .from('minecraft_live_teams')
     .upsert(
-      { profile_id: account.profile_id, team: party.team },
+      { profile_id: profile.id, team: party.team },
       { onConflict: 'profile_id' }
     )
     .select('updated_at')
     .single();
 
-  if (updateError) {
-    console.error('Failed to update Minecraft live team:', updateError);
+  if (syncError) {
+    console.error('Failed to update Minecraft live team:', syncError);
     return NextResponse.json({ error: 'team_sync_failed' }, { status: 502 });
   }
 
-  return NextResponse.json({ syncedAt: updatedTeam.updated_at });
+  return NextResponse.json({ syncedAt: syncedTeam.updated_at });
 }

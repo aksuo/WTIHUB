@@ -5,6 +5,7 @@ interface BridgeTeamMember extends Omit<PokemonTeamMember, 'spriteUrl'> {}
 
 export interface PartySyncPayload {
   minecraftUuid: string;
+  minecraftUsername: string;
   team: BridgeTeamMember[];
 }
 
@@ -82,8 +83,17 @@ function parseTeamMember(value: unknown): BridgeTeamMember | null {
 }
 
 export function parsePartySyncPayload(value: unknown): PartySyncPayload | null {
-  if (!isRecord(value) || !hasOnlyKeys(value, ['minecraftUuid', 'team'])) return null;
-  if (!isUuid(value.minecraftUuid) || !Array.isArray(value.team) || value.team.length > 6) return null;
+  if (
+    !isRecord(value)
+    || !hasOnlyKeys(value, ['minecraftUuid', 'minecraftUsername', 'team'])
+    || !isUuid(value.minecraftUuid)
+    || typeof value.minecraftUsername !== 'string'
+    || !/^[a-z0-9_]{1,16}$/i.test(value.minecraftUsername)
+    || !Array.isArray(value.team)
+    || value.team.length > 6
+  ) {
+    return null;
+  }
 
   const team: BridgeTeamMember[] = [];
   for (const valueMember of value.team) {
@@ -92,7 +102,11 @@ export function parsePartySyncPayload(value: unknown): PartySyncPayload | null {
     team.push(member);
   }
 
-  return { minecraftUuid: value.minecraftUuid, team };
+  return {
+    minecraftUuid: value.minecraftUuid,
+    minecraftUsername: value.minecraftUsername.toLowerCase(),
+    team,
+  };
 }
 
 export function parseMatchResultPayload(value: unknown): MatchResultPayload | null {

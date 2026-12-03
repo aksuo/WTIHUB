@@ -1017,6 +1017,7 @@ public final class WtiSmpHubMod implements ModInitializer {
 
         JsonObject payload = new JsonObject();
         payload.addProperty("minecraftUuid", playerId.toString());
+        payload.addProperty("minecraftUsername", playerName);
         payload.add("team", team);
 
         HttpRequest request = HttpRequest.newBuilder(config.partyEndpoint())
@@ -1040,10 +1041,15 @@ public final class WtiSmpHubMod implements ModInitializer {
                             onlinePlayer.sendMessage(Text.literal("§c[WTI] Falha de conexão ao enviar o time."), false);
                         } else if (response.statusCode() == 200) {
                             onlinePlayer.sendMessage(Text.literal("§a[WTI] Time enviado ao site com sucesso."), false);
+                        } else if (response.statusCode() == 403) {
+                            onlinePlayer.sendMessage(Text.literal(
+                                    "§c[WTI] Seu nome não está autorizado a sincronizar o time."), false);
                         } else if (response.statusCode() == 404) {
                             onlinePlayer.sendMessage(Text.literal(
-                                    "§c[WTI] Perfil ainda não vinculado. Envie este UUID ao administrador: "
-                                            + playerId), false);
+                                    "§c[WTI] Perfil WTI não encontrado para seu nome. Avise o administrador."), false);
+                        } else if (response.statusCode() == 409) {
+                            onlinePlayer.sendMessage(Text.literal(
+                                    "§c[WTI] Seu UUID já está ligado a outro perfil. Avise o administrador."), false);
                         } else {
                             LOGGER.warn("WTI Hub party sync returned HTTP {} for {}.",
                                     response.statusCode(), playerName);

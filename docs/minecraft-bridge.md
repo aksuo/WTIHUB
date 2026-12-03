@@ -25,6 +25,10 @@ Vercel project settings):
   Minecraft server config.
 - `MINECRAFT_SYNC_TOKEN` — a random secret with at least 32 bytes. Generate it
   locally with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+- `MINECRAFT_PROFILE_LINKS` — server-only JSON mapping Minecraft usernames to
+  existing `profiles.username` values, for example
+  `{"minecraftName":"wtiProfileUsername"}`. Usernames are case-insensitive
+  and each profile can be mapped only once.
 
 Configure the same `MINECRAFT_SYNC_TOKEN` only on the dedicated Minecraft server
 and in the Next.js server environment. Do not include it in client-side mod
@@ -43,19 +47,16 @@ default, this command is allowed for `llisovyk`, `Rodney_Cavaleiro`, `GusDeli`,
 case-insensitive. `pedrao` is not included until their Minecraft username is
 known.
 
-## Link a Minecraft account
+## Automatic account linking
 
-Account linking is intentionally manual. The first sync attempt for an
-unlinked player shows their Minecraft UUID in chat. In the Supabase SQL editor,
-replace the placeholders with the profile UUID from `public.profiles.id` and
-that Minecraft UUID, then run:
-
-```sql
-INSERT INTO public.minecraft_accounts (minecraft_uuid, profile_id)
-VALUES ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000');
-```
-
-Each Minecraft UUID and each WTI profile can be linked only once.
+On the first `/wti sync-team`, the server sends the authenticated player's
+Minecraft username and UUID. The API resolves the username using
+`MINECRAFT_PROFILE_LINKS`, then creates the UUID-to-profile row in
+`minecraft_accounts` before saving the team. The username mapping is enforced
+server-side; the player cannot choose a WTI profile in the request. Each
+Minecraft UUID and each WTI profile can be linked only once. If either is
+already linked differently, the sync is rejected for an administrator to
+resolve.
 
 ## API contract
 
@@ -82,6 +83,7 @@ POST requests require JSON content and are limited to 16 KiB.
 ```json
 {
   "minecraftUuid": "00000000-0000-0000-0000-000000000000",
+  "minecraftUsername": "minecraftName",
   "team": [
     {
       "species": "cobblemon:bulbasaur",
