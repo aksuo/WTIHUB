@@ -1,39 +1,10 @@
 import type { Metadata } from 'next';
-import { Chakra_Petch, JetBrains_Mono, Pixelify_Sans, Plus_Jakarta_Sans } from 'next/font/google';
 import { SiteNav } from '@/components/layout/site-nav';
 import { getCurrentUser } from '@/lib/auth';
+import './fonts.css';
 import './globals.css';
 
 export const dynamic = 'force-dynamic';
-
-const pixelify = Pixelify_Sans({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-pixel',
-  display: 'swap',
-});
-
-const chakra = Chakra_Petch({
-  subsets: ['latin'],
-  weight: ['600', '700'],
-  style: ['normal', 'italic'],
-  variable: '--font-display',
-  display: 'swap',
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const jetbrains = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['500', '700'],
-  variable: '--font-mono',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://wtihub.vercel.app'),
@@ -54,10 +25,7 @@ export default async function RootLayout({
   const user = await getCurrentUser();
 
   return (
-    <html
-      lang="pt-BR"
-      className={`${pixelify.variable} ${chakra.variable} ${jakarta.variable} ${jetbrains.variable}`}
-    >
+    <html lang="pt-BR">
       <body className="min-h-screen bg-[#070911] font-sans text-[#f8fafc] antialiased selection:bg-[#2bb8ff] selection:text-[#070911]">
         <div className="flex min-h-screen flex-col">
           <SiteNav
