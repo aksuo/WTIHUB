@@ -19,6 +19,7 @@ import net.minecraft.server.command.CommandManager;
 import net.minecraft.resource.ResourcePackManager;
 import net.minecraft.resource.ResourcePackProfile;
 import net.minecraft.scoreboard.ScoreHolder;
+import net.minecraft.scoreboard.ScoreboardDisplaySlot;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -856,7 +857,10 @@ public final class WtiSmpHubMod implements ModInitializer {
         }
         execute(server, "scoreboard objectives modify " + POINTS_OBJECTIVE
                 + " displayname {\"text\":\"WTI PTS\",\"color\":\"gold\",\"bold\":true}");
-        execute(server, "scoreboard objectives setdisplay list " + POINTS_OBJECTIVE);
+        var pointsObjective = sb.getNullableObjective(POINTS_OBJECTIVE);
+        if (pointsObjective != null && sb.getObjectiveForSlot(ScoreboardDisplaySlot.LIST) != pointsObjective) {
+            execute(server, "scoreboard objectives setdisplay list " + POINTS_OBJECTIVE);
+        }
 
         if (sb.getNullableObjective(REGIONS_OBJECTIVE) == null) {
             execute(server, "scoreboard objectives add " + REGIONS_OBJECTIVE + " dummy");

@@ -396,12 +396,25 @@ export class PokeApiService {
       : this.resolvePokemonId(speciesOrId);
 
     if (id === null) {
-      return this.getPixelSprite(speciesOrId, { back: true, shiny });
+      const slug = typeof speciesOrId === 'string'
+        ? this.normalizeSpeciesSlug(speciesOrId)
+        : null;
+      if (!slug) return '/pokemon-placeholder.svg';
+      const folder = shiny ? 'ani-back-shiny' : 'ani-back';
+      return `https://play.pokemonshowdown.com/sprites/${folder}/${slug}.gif`;
     }
 
     if (id <= 649) {
       const shinyPath = shiny ? 'shiny/' : '';
       return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/back/${shinyPath}${id}.gif`;
+    }
+
+    if (typeof speciesOrId === 'string') {
+      const slug = this.normalizeSpeciesSlug(speciesOrId);
+      if (slug) {
+        const folder = shiny ? 'ani-back-shiny' : 'ani-back';
+        return `https://play.pokemonshowdown.com/sprites/${folder}/${slug}.gif`;
+      }
     }
 
     return this.getPixelSprite(speciesOrId, { back: true, shiny });
@@ -416,12 +429,25 @@ export class PokeApiService {
       : this.resolvePokemonId(speciesOrId);
 
     if (id === null) {
-      return this.getPixelSprite(speciesOrId, { shiny });
+      const slug = typeof speciesOrId === 'string'
+        ? this.normalizeSpeciesSlug(speciesOrId)
+        : null;
+      if (!slug) return '/pokemon-placeholder.svg';
+      const folder = shiny ? 'ani-shiny' : 'ani';
+      return `https://play.pokemonshowdown.com/sprites/${folder}/${slug}.gif`;
     }
 
     if (id <= 649) {
       const shinyPath = shiny ? 'shiny/' : '';
       return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/${shinyPath}${id}.gif`;
+    }
+
+    if (typeof speciesOrId === 'string') {
+      const slug = this.normalizeSpeciesSlug(speciesOrId);
+      if (slug) {
+        const folder = shiny ? 'ani-shiny' : 'ani';
+        return `https://play.pokemonshowdown.com/sprites/${folder}/${slug}.gif`;
+      }
     }
 
     return this.getPixelSprite(speciesOrId, { shiny });
