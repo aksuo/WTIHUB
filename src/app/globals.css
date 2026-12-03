@@ -1,0 +1,492 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --background: #070911;
+  --foreground: #f8fafc;
+  --surface: #0d111d;
+  --surface-soft: #14192b;
+  --border: rgba(148, 163, 184, 0.16);
+  --accent: #2bb8ff;
+  --accent-green: #4ade80;
+  --accent-orange: #ff6b2b;
+  --accent-purple: #a855f7;
+  --accent-gold: #facc15;
+  --accent-red: #ef4444;
+  --muted: #94a3b8;
+}
+
+html {
+  background: var(--background);
+  scroll-behavior: smooth;
+}
+
+body {
+  color: var(--foreground);
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(43, 184, 255, 0.08), transparent),
+    radial-gradient(ellipse 60% 40% at 90% 25%, rgba(168, 85, 247, 0.06), transparent),
+    var(--background);
+  overflow-x: hidden;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #06080f;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2b334b;
+  border: 2px solid #06080f;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* Typography utilities */
+.pixel-heading {
+  font-family: var(--font-pixel), "Courier New", monospace;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.battle-sprite {
+  image-rendering: pixelated;
+  transition: transform 200ms ease, filter 200ms ease;
+}
+
+/* Minecraft-inspired Voxel Blocks */
+.pixel-block {
+  width: 40px;
+  height: 40px;
+  border: 2px solid rgba(0, 0, 0, 0.65);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.18),
+    inset -6px -6px 0 rgba(0, 0, 0, 0.22),
+    4px 4px 0 rgba(0, 0, 0, 0.28);
+  image-rendering: pixelated;
+}
+
+.pixel-block--grass {
+  background:
+    linear-gradient(0deg, transparent 0 28%, #6d482f 28% 100%),
+    linear-gradient(90deg, transparent 0 30%, #52b748 30% 68%, transparent 68%),
+    #74d458;
+}
+
+.pixel-block--stone {
+  background:
+    linear-gradient(135deg, transparent 38%, #6d7384 39% 54%, transparent 55%),
+    linear-gradient(45deg, transparent 32%, #9ea5b8 33% 48%, transparent 49%),
+    #7f8699;
+}
+
+.pixel-block--diamond {
+  background:
+    linear-gradient(135deg, transparent 36%, #38bdf8 37% 54%, transparent 55%),
+    linear-gradient(45deg, transparent 36%, #0ea5e9 37% 52%, transparent 53%),
+    #525c6e;
+}
+
+.pixel-block--redstone {
+  background:
+    linear-gradient(135deg, transparent 38%, #f97316 39% 54%, transparent 55%),
+    linear-gradient(45deg, transparent 36%, #ef4444 37% 52%, transparent 53%),
+    #525c6e;
+}
+
+.pixel-block--amethyst {
+  background:
+    linear-gradient(135deg, transparent 36%, #c084fc 37% 55%, transparent 56%),
+    linear-gradient(45deg, transparent 34%, #facc15 35% 48%, transparent 49%),
+    #362854;
+}
+
+/* Minecraft.net-inspired Pixel Step Transition */
+.pixel-step-strip {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  height: 18px;
+  width: 100%;
+  pointer-events: none;
+}
+
+/* Master Ball Dragon-Scale Pattern */
+.master-scales-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='26' viewBox='0 0 44 26'%3E%3Cpath d='M0 13 Q11 26 22 13 Q33 26 44 13 M-11 0 Q0 13 11 0 M11 0 Q22 13 33 0 M33 0 Q44 13 55 0' fill='none' stroke='rgba(192,132,252,0.16)' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size: 44px 26px;
+}
+
+/* Electric Animated Border Glow (Great Ball) */
+.league-electric-border {
+  box-shadow:
+    0 0 0 1px rgba(43, 184, 255, 0.55),
+    0 0 28px rgba(43, 184, 255, 0.22),
+    inset 0 0 26px rgba(43, 184, 255, 0.08);
+  animation: electric-hum 2.8s ease-in-out infinite;
+}
+
+@keyframes electric-hum {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(43, 184, 255, 0.55),
+      0 0 24px rgba(43, 184, 255, 0.18),
+      inset 0 0 22px rgba(43, 184, 255, 0.08);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(125, 211, 252, 0.85),
+      0 0 38px rgba(43, 184, 255, 0.34),
+      inset 0 0 32px rgba(43, 184, 255, 0.15);
+  }
+}
+
+.league-ultra-border {
+  box-shadow:
+    0 0 0 1px rgba(250, 204, 21, 0.55),
+    0 0 30px rgba(250, 204, 21, 0.2),
+    inset 0 0 28px rgba(250, 204, 21, 0.08);
+}
+
+/* Master Ball Psychic & Gold Aura */
+.league-master-border {
+  box-shadow:
+    0 0 0 1px rgba(250, 204, 21, 0.6),
+    0 0 38px rgba(168, 85, 247, 0.3),
+    inset 0 0 32px rgba(168, 85, 247, 0.16);
+}
+
+/* Locked Card White Backlight Glow */
+.league-locked-glow {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.28),
+    0 0 46px rgba(255, 255, 255, 0.18),
+    0 0 18px rgba(255, 255, 255, 0.12);
+}
+
+/* Segmented Game EXP / HP Bar */
+.game-seg-bar {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 10px,
+    rgba(7, 9, 17, 0.55) 10px 12px
+  );
+}
+
+/* Mega Tyranitar Psychic Pulse for Master Ball */
+.master-mega-pulse {
+  animation: mega-aura-pulse 3.4s ease-in-out infinite;
+}
+
+@keyframes mega-aura-pulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.55));
+  }
+  50% {
+    filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.7));
+  }
+}
+
+/* Voxel subtle background pattern */
+.voxel-grid-overlay {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Hub Home Card Styles */
+.hub-project {
+  isolation: isolate;
+}
+
+.hub-project--copa {
+  background-image:
+    radial-gradient(ellipse at 82% 50%, rgba(43, 184, 255, 0.14), transparent 52%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: auto, 28px 28px, 28px 28px;
+}
+
+.hub-project--sano {
+  background-image:
+    linear-gradient(0deg, transparent 24%, rgba(255, 255, 255, 0.035) 25%, transparent 26%),
+    linear-gradient(90deg, transparent 24%, rgba(255, 255, 255, 0.035) 25%, transparent 26%);
+  background-size: 18px 18px;
+}
+
+.hub-project--fritz {
+  background-image:
+    radial-gradient(ellipse at 80% 80%, rgba(255, 255, 255, 0.04), transparent 55%),
+    linear-gradient(0deg, transparent 24%, rgba(255, 255, 255, 0.035) 25%, transparent 26%),
+    linear-gradient(90deg, transparent 24%, rgba(255, 255, 255, 0.035) 25%, transparent 26%);
+  background-size: auto, 16px 16px, 16px 16px;
+}
+
+/* Stage / League Pokeball Crest */
+.league-crest {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+}
+
+.league-crest::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  top: 50%;
+  height: 3px;
+  transform: translateY(-50%);
+  background: #0b0e18;
+  z-index: 1;
+}
+
+.league-crest::after {
+  content: "";
+  position: relative;
+  z-index: 2;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  border: 2.5px solid #0b0e18;
+  background: #f8fafc;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
+}
+
+.league-crest--pokeball {
+  background: linear-gradient(180deg, #ef4444 0 47%, #0b0e18 47% 54%, #f8fafc 54%);
+}
+
+.league-crest--greatball {
+  background:
+    radial-gradient(circle at 24% 25%, #ef4444 0 14%, transparent 15%),
+    radial-gradient(circle at 76% 25%, #ef4444 0 14%, transparent 15%),
+    linear-gradient(180deg, #0ea5e9 0 47%, #0b0e18 47% 54%, #f8fafc 54%);
+  border-color: #7dd3fc;
+}
+
+.league-crest--ultraball {
+  background:
+    linear-gradient(90deg, transparent 22%, #facc15 22% 33%, transparent 33% 67%, #facc15 67% 78%, transparent 78%),
+    linear-gradient(180deg, #1e293b 0 47%, #0b0e18 47% 54%, #f8fafc 54%);
+  border-color: #facc15;
+}
+
+.league-crest--masterball {
+  background:
+    radial-gradient(circle at 22% 28%, #f43f5e 0 15%, transparent 16%),
+    radial-gradient(circle at 78% 28%, #f43f5e 0 15%, transparent 16%),
+    linear-gradient(180deg, #7e22ce 0 47%, #0b0e18 47% 54%, #f8fafc 54%);
+  border-color: #facc15;
+}
+
+/* Week Stage Particles */
+.stage-particle {
+  position: absolute;
+  pointer-events: none;
+  animation: particle-float 4.2s ease-in-out infinite;
+}
+
+.stage-particle--electric {
+  width: 7px;
+  height: 14px;
+  background: #7dd3fc;
+  clip-path: polygon(45% 0, 100% 0, 58% 45%, 100% 45%, 15% 100%, 40% 56%, 0 56%);
+  filter: drop-shadow(0 0 6px #2bb8ff);
+  animation-name: spark-pulse;
+}
+
+.stage-particle--ultra {
+  width: 6px;
+  height: 6px;
+  background: #facc15;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  filter: drop-shadow(0 0 5px rgba(250, 204, 21, 0.8));
+  animation-name: stardust-twinkle;
+}
+
+.stage-particle--master {
+  width: 4px;
+  height: 4px;
+  background: #facc15;
+  box-shadow: 0 0 10px 2px rgba(250, 204, 21, 0.55);
+  animation-name: stardust-twinkle;
+}
+
+.stage-particle--master:nth-child(odd) {
+  background: #c084fc;
+  box-shadow: 0 0 10px 2px rgba(192, 132, 252, 0.6);
+}
+
+/* Animations */
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes particle-float {
+  0%, 100% { opacity: 0.25; transform: translateY(4px) scale(0.85); }
+  50% { opacity: 0.85; transform: translateY(-10px) scale(1.15); }
+}
+
+@keyframes spark-pulse {
+  0%, 100% { opacity: 0.1; transform: translateY(6px) scale(0.75); }
+  45% { opacity: 0.95; transform: translateY(-6px) scale(1.12); }
+}
+
+@keyframes ember-rise {
+  0%, 100% { opacity: 0.15; transform: translateY(10px) scale(0.65); }
+  55% { opacity: 0.9; transform: translateY(-14px) scale(1.3); }
+}
+
+@keyframes stardust-twinkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.7) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.3) rotate(45deg); }
+}
+
+.animate-float-slow {
+  animation: float-slow 5.5s ease-in-out infinite;
+}
+
+/* Week detail rules styling */
+.week-rules {
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+
+.week-rules__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.week-rules__header p {
+  margin: 0 0 4px;
+  color: var(--accent);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.week-rules__header h2 {
+  margin: 0;
+  color: var(--foreground);
+  font-family: var(--font-pixel), monospace;
+  font-size: clamp(22px, 3vw, 30px);
+}
+
+.week-rules__header > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent-gold);
+}
+
+.week-rules__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+}
+
+.week-rule-card,
+.week-unlock-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.03), transparent 65%), var(--surface);
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.week-rule-card:hover,
+.week-unlock-card:hover {
+  border-color: rgba(43, 184, 255, 0.35);
+  transform: translateY(-2px);
+}
+
+.week-rule-card {
+  min-height: 140px;
+  padding: 18px;
+}
+
+.week-rule-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.week-rule-card__top span:first-child {
+  color: var(--accent);
+}
+
+.week-rule-card h3 {
+  margin: 14px 0 6px;
+  color: var(--foreground);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.week-rule-card > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.week-rules__unlocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.week-unlock-card {
+  padding: 18px;
+}
+
+.week-unlock-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--accent-gold);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.week-unlock-card ul {
+  margin: 12px 0 0;
+  padding: 0 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
